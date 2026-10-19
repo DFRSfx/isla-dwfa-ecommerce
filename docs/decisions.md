@@ -17,4 +17,8 @@ EN: one line per decision — what, why, rejected alternative. Grows ficha by fi
 
 ## Ficha 02 — API
 
-<!-- -->
+- **`read_only_fields` em `unit_price` (`OrderItemSerializer`) e `status` (`OrderSerializer`)** — garante que preços são fixados pelo catálogo e transições de estado ocorrem apenas via endpoint de ação `/pay/`; alternativa rejeitada: permitir escrita de valores sensíveis pelo cliente HTTP.
+- **`PageNumberPagination` com `PAGE_SIZE = 20` como paginação padrão** — fornece a paginação numerada clássica e previsível ideal para frontends web e catálogo de produtos; alternativa rejeitada: endpoints sem paginação com risco de payload excessivo e consumo de memória.
+- **Versionamento por caminho de URL (`/api/v1/`)** — explicita a versão de forma simples e legível em URLs, facilitando roteamento e testes na Browsable API; alternativa rejeitada: versionamento por cabeçalho `Accept` que dificulta a exploração manual no Swagger e navegador.
+- **Impacto de queries na listagem de 20 encomendas**: sem `prefetch_related` ocorrem **22 queries** (1 contagem + 1 encomendas + 20 queries N+1 de itens); com `prefetch_related(Prefetch("items", ...))` o endpoint corre em apenas **3 queries**.
+

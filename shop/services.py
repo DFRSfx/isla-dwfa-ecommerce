@@ -1,13 +1,14 @@
 from django.db import transaction
 from django.db.models import Count
+from rest_framework import exceptions, status
 
 from .models import Category, Order, OrderItem, OrderStatus, Payment, PaymentStatus
 
 
-class OrderConflictError(Exception):
-    """Raised when an order transition is invalid."""
-
-    pass
+class OrderConflictError(exceptions.APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Order cannot be processed in its current status."
+    default_code = "order_conflict"
 
 
 def categories_with_counts():

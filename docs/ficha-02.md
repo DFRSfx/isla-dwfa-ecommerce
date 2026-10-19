@@ -1,0 +1,4 @@
+# Ficha 02 — Perguntas de Reflexão
+
+1. A validação no `validate()` do serializer ocorre apenas no processo Python durante pedidos via DRF e é vulnerável a *race conditions* concorrentes se não houver bloqueio com `select_for_update` na transação. Além disso, não protege escritas feitas por fora da API: criações no Django Admin, rotinas via Django ORM/shell (`bulk_create`, `update()`, scripts de seed ou tarefas Celery) e queries SQL diretas no PostgreSQL contornam os serializers por completo.
+2. Trocaríamos para `CursorPagination` em tabelas com milhões de registos, feeds em tempo real ou scroll infinito. Evita o custo de `COUNT(*)` e o desperdício de desempenho do `OFFSET N` na BD (percorrer e descartar linhas prévias), além de prevenir saltos/duplicações com inserções concorrentes. Para funcionar, o queryset requer uma ordenação estável, consistente e não nula (ex.: campo imutável com índice como `ordering = ['-created_at', '-id']`).

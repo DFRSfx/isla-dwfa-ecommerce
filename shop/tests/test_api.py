@@ -1,0 +1,136 @@
+import pytest
+from rest_framework.test import APIClient
+
+from shop.factories import (
+    CategoryFactory,
+    OrderFactory,
+    OrderItemFactory,
+    ProductFactory,
+)
+from shop.models import OrderItem, OrderStatus
+
+
+@pytest.mark.django_db
+def test_product_list_is_paginated():
+    """
+    Test 1 (Lista):
+    GET to product list endpoint returns 200, pagination envelope,
+    and len(results) == PAGE_SIZE (20) with more than 20 rows created.
+    """
+    ProductFactory.create_batch(25)
+    client = APIClient()
+
+    response = client.get("/api/v1/products/")
+    assert response.status_code == 200
+
+    body = response.json()
+    assert "count" in body
+    assert "next" in body
+    assert "previous" in body
+    assert "results" in body
+    assert body["count"] == 25
+    assert len(body["results"]) == 20
+
+    # Page 2 returns remaining 5 products
+    response_page2 = client.get("/api/v1/products/?page=2")
+    assert response_page2.status_code == 200
+    assert len(response_page2.json()["results"]) == 5
+
+
+@pytest.mark.django_db
+def test_create_and_validate_order_item():
+    """
+    Test 2 (Criar e validar):
+    Valid POST returns 201 and persists row.
+    POST violating validate() rule (quantity > stock) returns 400 with field in errors.
+    """
+    client = APIClient()
+    order = OrderFactory()
+    product = ProductFactory(stock=5, price="15.00")
+
+    # 1. Valid POST
+    valid_payload = {
+        "order": order.id,
+        "product": product.id,
+        "quantity": 3,
+    }
+    response_valid = client.post("/api/v1/order-items/", valid_payload, format="json")
+    assert response_valid.status_code == 201
+    assert OrderItem.objects.filter(order=order, product=product, quantity=3).exists()
+
+    # 2. Invalid POST violating validate() (quantity > stock)
+    invalid_payload = {
+        "order": OrderFactory().id,
+        "product": product.id,
+        "quantity": 10,  # 10 > 5 stock
+    }
+    response_invalid = client.post("/api/v1/order-items/", invalid_payload, format="json")
+    assert response_invalid.status_code == 400
+    errors = response_invalid.json()
+    assert "quantity" in errors
+    assert "stock" in errors["quantity"][0].lower()
+
+
+@pytest.mark.django_db
+def test_order_list_is_paginated_without_n_plus_one(django_assert_max_num_queries):
+    """
+    Test 3 (Sem N+1):
+    Listing orders with nested items runs in <= 3 queries for 20 displayed rows
+    (1 count + 1 orders with customer JOIN + 1 prefetch items with product JOIN).
+    """
+    for order in OrderFactory.create_batch(25):
+        OrderItemFactory.create_batch(3, order=order)
+
+    client = APIClient()
+    with django_assert_max_num_queries(3):
+        response = client.get("/api/v1/orders/")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 25 and len(body["results"]) == 20
+
+
+@pytest.mark.django_db
+def test_order_pay_action_transitions_status_and_returns_conflict_on_repeat():
+    """
+    Test non-CRUD action:
+    POST /api/v1/orders/{id}/pay/ marks order as paid (200).
+    A second attempt returns 409 Conflict.
+    """
+    client = APIClient()
+    order = OrderFactory(status=OrderStatus.PENDING)
+    OrderItemFactory.create_batch(2, order=order)
+
+    # First pay call -> 200 OK
+    response = client.post(f"/api/v1/orders/{order.id}/pay/")
+    assert response.status_code == 200
+    order.refresh_from_db()
+    assert order.status == OrderStatus.PAID
+    assert response.json()["status"] == OrderStatus.PAID
+
+    # Repeated pay call -> 409 Conflict
+    response_repeat = client.post(f"/api/v1/orders/{order.id}/pay/")
+    assert response_repeat.status_code == 409
+
+
+@pytest.mark.django_db
+def test_product_filter_search_and_ordering():
+    """
+    Test filterset, search, and ordering on products:
+    ?min_price=10&search=lamp&ordering=-price&page=1
+    """
+    client = APIClient()
+    cat = CategoryFactory(name="Lighting", slug="lighting")
+    ProductFactory(category=cat, name="Desk Lamp", price="25.00")
+    ProductFactory(category=cat, name="Floor Lamp", price="55.00")
+    ProductFactory(category=cat, name="Cheap Lamp", price="5.00")
+    ProductFactory(category=cat, name="Office Chair", price="99.00")
+
+    response = client.get("/api/v1/products/?min_price=10&search=Lamp&ordering=-price&page=1")
+    assert response.status_code == 200
+    data = response.json()
+
+    # Only Floor Lamp ($55) and Desk Lamp ($25) match (name has 'Lamp' and price >= 10),
+    # ordered descending by price
+    names = [item["name"] for item in data["results"]]
+    assert names == ["Floor Lamp", "Desk Lamp"]
