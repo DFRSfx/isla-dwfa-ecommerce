@@ -1129,8 +1129,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/OrderItem'
-          readOnly: true
+            $ref: '#/components/schemas/OrderItemNested'
         created_at:
           type: string
           format: date-time
@@ -1144,7 +1143,6 @@ components:
       - customer
       - customer_username
       - id
-      - items
       - shipping_address
       - status
       - total
@@ -1174,6 +1172,31 @@ components:
       required:
       - id
       - order
+      - product
+      - product_name
+      - unit_price
+    OrderItemNested:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        product_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - id
       - product
       - product_name
       - unit_price
@@ -1379,8 +1402,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/OrderItem'
-          readOnly: true
+            $ref: '#/components/schemas/OrderItemNested'
         created_at:
           type: string
           format: date-time

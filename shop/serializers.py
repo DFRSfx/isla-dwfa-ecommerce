@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import Category, Customer, Order, OrderItem, Payment, Product
@@ -81,8 +82,31 @@ class OrderItemSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+class OrderItemNestedSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = ["id", "product", "product_name", "quantity", "unit_price"]
+        read_only_fields = ["unit_price"]
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Quantity must be greater than zero.")
+        return value
+
+    def validate(self, attrs):
+        product = attrs.get("product")
+        quantity = attrs.get("quantity")
+        if product and quantity is not None:
+            stock = product.stock
+            if quantity > stock:
+                raise serializers.ValidationError({"quantity": f"Only {stock} in stock."})
+        return attrs
+
+
 class OrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many=True, read_only=True)
+    items = OrderItemNestedSerializer(many=True, required=False)
     customer_username = serializers.CharField(source="customer.user.username", read_only=True)
     total = serializers.DecimalField(
         max_digits=10, decimal_places=2, read_only=True, default=Decimal("0.00")
@@ -102,6 +126,25 @@ class OrderSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["status", "total", "created_at", "updated_at"]
+
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+        with transaction.atomic():
+            order = Order.objects.create(**validated_data)
+            for item_data in items_data:
+                product = item_data["product"]
+                quantity = item_data.get("quantity", 1)
+                if quantity > product.stock:
+                    raise serializers.ValidationError(
+                        {"items": f"Only {product.stock} in stock for {product.name}."}
+                    )
+                OrderItem.objects.create(
+                    order=order,
+                    product=product,
+                    quantity=quantity,
+                    unit_price=product.price,
+                )
+        return order
 
 
 class PaymentSerializer(serializers.ModelSerializer):

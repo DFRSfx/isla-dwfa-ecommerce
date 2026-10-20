@@ -3,11 +3,12 @@ from rest_framework.test import APIClient
 
 from shop.factories import (
     CategoryFactory,
+    CustomerFactory,
     OrderFactory,
     OrderItemFactory,
     ProductFactory,
 )
-from shop.models import OrderItem, OrderStatus
+from shop.models import Order, OrderItem, OrderStatus
 
 
 @pytest.mark.django_db
@@ -88,6 +89,50 @@ def test_order_list_is_paginated_without_n_plus_one(django_assert_max_num_querie
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 25 and len(body["results"]) == 20
+    assert body["results"][0]["items"][0]["product_name"]
+
+
+@pytest.mark.django_db
+def test_nested_order_creation_atomic_rollback_on_invalid_item():
+    """
+    Optional challenge (ACABARAM CEDO):
+    POST /api/v1/orders/ with nested items creates order and items atomically.
+    An invalid item (quantity > stock) rolls back the whole transaction and leaves no order.
+    """
+    client = APIClient()
+    customer = CustomerFactory()
+    prod_ok = ProductFactory(stock=10, price="20.00")
+    prod_fail = ProductFactory(stock=2, price="10.00")
+
+    initial_orders = Order.objects.count()
+
+    # 1. Invalid payload: second item requests 10 units but stock is 2
+    invalid_payload = {
+        "customer": customer.id,
+        "shipping_address": "Rua Inválida, 999",
+        "items": [
+            {"product": prod_ok.id, "quantity": 2},
+            {"product": prod_fail.id, "quantity": 10},
+        ],
+    }
+    response_fail = client.post("/api/v1/orders/", invalid_payload, format="json")
+    assert response_fail.status_code == 400
+    assert Order.objects.count() == initial_orders
+
+    # 2. Valid payload: both items within stock
+    valid_payload = {
+        "customer": customer.id,
+        "shipping_address": "Rua Válida, 123",
+        "items": [
+            {"product": prod_ok.id, "quantity": 2},
+            {"product": prod_fail.id, "quantity": 1},
+        ],
+    }
+    response_ok = client.post("/api/v1/orders/", valid_payload, format="json")
+    assert response_ok.status_code == 201
+    assert Order.objects.count() == initial_orders + 1
+    new_order = Order.objects.get(id=response_ok.json()["id"])
+    assert new_order.items.count() == 2
 
 
 @pytest.mark.django_db
