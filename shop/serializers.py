@@ -132,7 +132,8 @@ class OrderSerializer(serializers.ModelSerializer):
         with transaction.atomic():
             order = Order.objects.create(**validated_data)
             for item_data in items_data:
-                product = item_data["product"]
+                # Lock the product row so concurrent orders cannot oversell it
+                product = Product.objects.select_for_update().get(pk=item_data["product"].pk)
                 quantity = item_data.get("quantity", 1)
                 if quantity > product.stock:
                     raise serializers.ValidationError(
@@ -144,6 +145,8 @@ class OrderSerializer(serializers.ModelSerializer):
                     quantity=quantity,
                     unit_price=product.price,
                 )
+                product.stock -= quantity
+                product.save(update_fields=["stock"])
         return order
 
 

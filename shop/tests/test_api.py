@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -6,9 +8,10 @@ from shop.factories import (
     CustomerFactory,
     OrderFactory,
     OrderItemFactory,
+    PaymentFactory,
     ProductFactory,
 )
-from shop.models import Order, OrderItem, OrderStatus
+from shop.models import Order, OrderItem, OrderStatus, Payment, PaymentStatus
 
 
 @pytest.mark.django_db
@@ -156,6 +159,60 @@ def test_order_pay_action_transitions_status_and_returns_conflict_on_repeat():
     # Repeated pay call -> 409 Conflict
     response_repeat = client.post(f"/api/v1/orders/{order.id}/pay/")
     assert response_repeat.status_code == 409
+
+
+@pytest.mark.django_db
+def test_order_pay_completes_existing_pending_payment():
+    """
+    Regression: the seed creates a pending Payment for pending orders.
+    Paying such an order completes that Payment instead of creating a
+    second one (Payment.order is OneToOne -> previously IntegrityError/500).
+    """
+    client = APIClient()
+    order = OrderFactory(status=OrderStatus.PENDING)
+    OrderItemFactory(order=order, quantity=2, unit_price="10.00")
+    payment = PaymentFactory(order=order, amount="49.99", status=PaymentStatus.PENDING)
+
+    response = client.post(f"/api/v1/orders/{order.id}/pay/")
+    assert response.status_code == 200
+
+    assert Payment.objects.filter(order=order).count() == 1
+    payment.refresh_from_db()
+    assert payment.status == PaymentStatus.COMPLETED
+    assert payment.amount == Decimal("20.00")
+
+
+@pytest.mark.django_db
+def test_nested_order_creation_decrements_stock():
+    """
+    Creating an order with nested items decrements each product's stock.
+    """
+    client = APIClient()
+    customer = CustomerFactory()
+    product = ProductFactory(stock=5, price="10.00")
+    other = ProductFactory(stock=4, price="3.00")
+
+    payload = {
+        "customer": customer.id,
+        "shipping_address": "Rua do Stock, 1",
+        "items": [
+            {"product": product.id, "quantity": 5},
+            {"product": other.id, "quantity": 1},
+        ],
+    }
+    response = client.post("/api/v1/orders/", payload, format="json")
+    assert response.status_code == 201
+    product.refresh_from_db()
+    other.refresh_from_db()
+    assert product.stock == 0
+    assert other.stock == 3
+
+    # Stock is exhausted: a further order is rejected and stock is untouched
+    payload["items"] = [{"product": product.id, "quantity": 1}]
+    response_fail = client.post("/api/v1/orders/", payload, format="json")
+    assert response_fail.status_code == 400
+    product.refresh_from_db()
+    assert product.stock == 0
 
 
 @pytest.mark.django_db

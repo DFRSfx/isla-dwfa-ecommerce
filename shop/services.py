@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import Count
 from rest_framework import exceptions, status
 
-from .models import Category, Order, OrderItem, OrderStatus, Payment, PaymentStatus
+from .models import Category, Order, OrderItem, OrderStatus, Payment, PaymentStatus, Product
 
 
 class OrderConflictError(exceptions.APIException):
@@ -30,7 +30,8 @@ def create_order_with_items(customer, shipping_address, items_data):
     )
 
     for item in items_data:
-        product = item["product"]
+        # Lock the product row so concurrent orders cannot oversell it
+        product = Product.objects.select_for_update().get(pk=item["product"].pk)
         quantity = item["quantity"]
         if quantity > product.stock:
             raise ValueError(
@@ -43,6 +44,8 @@ def create_order_with_items(customer, shipping_address, items_data):
             quantity=quantity,
             unit_price=product.price,
         )
+        product.stock -= quantity
+        product.save(update_fields=["stock"])
 
     return order
 
@@ -51,25 +54,36 @@ def pay_order(order: Order) -> Order:
     """
     Transitions order to PAID status and records a Payment.
     Raises OrderConflictError if order is not PENDING.
-    """
-    if order.status != OrderStatus.PENDING:
-        raise OrderConflictError(
-            f"Order #{order.pk} cannot be paid because status is '{order.status}'."
-            " Only pending orders can be paid."
-        )
 
+    The order row is locked (select_for_update) so two concurrent requests
+    cannot both see PENDING and pay twice. An existing pending Payment
+    (e.g. created by the seed) is completed instead of creating a second one,
+    since Payment.order is a OneToOneField.
+    """
     with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status != OrderStatus.PENDING:
+            raise OrderConflictError(
+                f"Order #{order.pk} cannot be paid because status is '{order.status}'."
+                " Only pending orders can be paid."
+            )
+
+        payment = Payment.objects.select_for_update().filter(order=order).first()
+        if payment is not None and payment.status != PaymentStatus.PENDING:
+            raise OrderConflictError(
+                f"Order #{order.pk} already has a payment with status '{payment.status}'."
+            )
+
         order.status = OrderStatus.PAID
         order.save(update_fields=["status", "updated_at"])
 
         # Calculate total
         total = sum(item.quantity * item.unit_price for item in order.items.all())
-        Payment.objects.create(
-            order=order,
-            amount=total,
-            status=PaymentStatus.COMPLETED,
-            provider="stripe",
-            metadata={"paid_via_action": True},
-        )
+        if payment is None:
+            payment = Payment(order=order, provider="stripe")
+        payment.amount = total
+        payment.status = PaymentStatus.COMPLETED
+        payment.metadata = {**payment.metadata, "paid_via_action": True}
+        payment.save()
 
     return order
