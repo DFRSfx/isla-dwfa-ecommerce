@@ -1,8 +1,10 @@
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import Group
 from rest_framework.test import APIClient
 
+from accounts.factories import UserFactory
 from shop.factories import (
     CategoryFactory,
     CustomerFactory,
@@ -12,6 +14,19 @@ from shop.factories import (
     ProductFactory,
 )
 from shop.models import Order, OrderItem, OrderStatus, Payment, PaymentStatus
+
+
+def client_for(user):
+    """APIClient autenticado (Ficha 03 fechou a API) · authenticated client."""
+    api = APIClient()
+    api.force_authenticate(user=user)
+    return api
+
+
+def gestor_client():
+    gestor = UserFactory()
+    gestor.groups.add(Group.objects.get(name="gestores"))
+    return client_for(gestor)
 
 
 @pytest.mark.django_db
@@ -48,7 +63,7 @@ def test_create_and_validate_order_item():
     Valid POST returns 201 and persists row.
     POST violating validate() rule (quantity > stock) returns 400 with field in errors.
     """
-    client = APIClient()
+    client = gestor_client()
     order = OrderFactory()
     product = ProductFactory(stock=5, price="15.00")
 
@@ -79,14 +94,15 @@ def test_create_and_validate_order_item():
 def test_order_list_is_paginated_without_n_plus_one(django_assert_max_num_queries):
     """
     Test 3 (Sem N+1):
-    Listing orders with nested items runs in <= 3 queries for 20 displayed rows
-    (1 count + 1 orders with customer JOIN + 1 prefetch items with product JOIN).
+    Listing orders with nested items runs in <= 4 queries for 20 displayed rows
+    (1 is_gestor group lookup + 1 count + 1 orders with customer JOIN
+    + 1 prefetch items with product JOIN). Still constant, no N+1.
     """
     for order in OrderFactory.create_batch(25):
         OrderItemFactory.create_batch(3, order=order)
 
-    client = APIClient()
-    with django_assert_max_num_queries(3):
+    client = gestor_client()
+    with django_assert_max_num_queries(4):
         response = client.get("/api/v1/orders/")
 
     assert response.status_code == 200
@@ -102,8 +118,8 @@ def test_nested_order_creation_atomic_rollback_on_invalid_item():
     POST /api/v1/orders/ with nested items creates order and items atomically.
     An invalid item (quantity > stock) rolls back the whole transaction and leaves no order.
     """
-    client = APIClient()
     customer = CustomerFactory()
+    client = client_for(customer.user)
     prod_ok = ProductFactory(stock=10, price="20.00")
     prod_fail = ProductFactory(stock=2, price="10.00")
 
@@ -145,8 +161,8 @@ def test_order_pay_action_transitions_status_and_returns_conflict_on_repeat():
     POST /api/v1/orders/{id}/pay/ marks order as paid (200).
     A second attempt returns 409 Conflict.
     """
-    client = APIClient()
     order = OrderFactory(status=OrderStatus.PENDING)
+    client = client_for(order.customer.user)
     OrderItemFactory.create_batch(2, order=order)
 
     # First pay call -> 200 OK
@@ -168,8 +184,8 @@ def test_order_pay_completes_existing_pending_payment():
     Paying such an order completes that Payment instead of creating a
     second one (Payment.order is OneToOne -> previously IntegrityError/500).
     """
-    client = APIClient()
     order = OrderFactory(status=OrderStatus.PENDING)
+    client = client_for(order.customer.user)
     OrderItemFactory(order=order, quantity=2, unit_price="10.00")
     payment = PaymentFactory(order=order, amount="49.99", status=PaymentStatus.PENDING)
 
@@ -187,8 +203,8 @@ def test_nested_order_creation_decrements_stock():
     """
     Creating an order with nested items decrements each product's stock.
     """
-    client = APIClient()
     customer = CustomerFactory()
+    client = client_for(customer.user)
     product = ProductFactory(stock=5, price="10.00")
     other = ProductFactory(stock=4, price="3.00")
 

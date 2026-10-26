@@ -125,7 +125,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["status", "total", "created_at", "updated_at"]
+        # customer vem do request.user (perform_create); status só muda via /pay/
+        # customer comes from request.user (perform_create); status only changes via /pay/
+        read_only_fields = ["customer", "status", "total", "created_at", "updated_at"]
 
     def create(self, validated_data):
         items_data = validated_data.pop("items", [])

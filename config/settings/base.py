@@ -5,6 +5,7 @@ PT: tudo o que é igual em dev, test e prod vive aqui; o que muda vem do ambient
 here; whatever differs comes from the environment (`.env`, never in git).
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -29,6 +30,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_filters",
     "drf_spectacular",
+    "rest_framework_simplejwt.token_blacklist",
+    "corsheaders",
     # apps do projeto · project apps
     "accounts",
     "core",
@@ -36,6 +39,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # CORS primeiro: tem de responder aos preflight antes de qualquer outro middleware
+    # CORS first: it must answer preflights before any other middleware
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -70,9 +76,20 @@ DATABASES = {"default": env.db("DATABASE_URL")}
 # Modelo de utilizador próprio desde o primeiro dia · custom user model from day one
 AUTH_USER_MODEL = "accounts.User"
 
+# Argon2 primeiro (novos hashes); PBKDF2 segundo para os hashes existentes continuarem
+# válidos, migrados no próximo login · Argon2 first (new hashes); PBKDF2 second so existing
+# hashes keep working and are upgraded on next login
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -88,6 +105,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
+    # JWT para a SPA; sessão mantém o admin e a Browsable API · JWT for the SPA; session
+    # keeps the admin and the Browsable API working
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    # Fechado por omissão; cada vista que abre di-lo explicitamente · closed by default;
+    # every view that opens up says so explicitly
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/minute"},
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
@@ -104,3 +131,16 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# Só a origem da SPA (Vite na Aula 05); nunca CORS_ALLOW_ALL_ORIGINS fora de dev
+# Only the SPA origin (Vite in Aula 05); never CORS_ALLOW_ALL_ORIGINS outside dev
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+CORS_URLS_REGEX = r"^/api/.*$"

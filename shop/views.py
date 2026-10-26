@@ -5,10 +5,12 @@ from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .filters import OrderFilter, ProductFilter
 from .models import Category, Customer, Order, OrderItem, Payment, Product
+from .permissions import IsGestor, IsGestorOrReadOnly, IsOwnerOrGestor, is_gestor
 from .serializers import (
     CategorySerializer,
     CustomerSerializer,
@@ -26,6 +28,9 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     Customers/clients cannot modify categories via API.
     """
 
+    # Reaberto de propósito: o catálogo é público e este ViewSet é só de leitura
+    # Reopened on purpose: the catalog is public and this ViewSet is read-only
+    permission_classes = [AllowAny]
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
     search_fields = ["name", "slug"]
@@ -39,6 +44,8 @@ class ProductViewSet(viewsets.ModelViewSet):
     Avoids N+1 queries by selecting related category.
     """
 
+    # Leituras públicas (montra), escrita só para gestores · public reads, gestores write
+    permission_classes = [IsGestorOrReadOnly]
     serializer_class = ProductSerializer
     filterset_class = ProductFilter
     search_fields = ["name", "description", "sku"]
@@ -50,6 +57,8 @@ class ProductViewSet(viewsets.ModelViewSet):
 
 
 class CustomerViewSet(viewsets.ModelViewSet):
+    # Dados pessoais de todos os clientes: só gestores · every customer's PII: gestores only
+    permission_classes = [IsGestor]
     serializer_class = CustomerSerializer
     search_fields = ["user__username", "user__email", "phone"]
     ordering_fields = ["created_at"]
@@ -63,8 +72,13 @@ class OrderViewSet(viewsets.ModelViewSet):
     """
     Order endpoint with optimized prefetching and annotated total to prevent N+1.
     Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+    Two authorization layers: get_queryset() only returns the caller's orders
+    (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+    re-checks ownership per object on retrieve/update/destroy/pay.
     """
 
+    permission_classes = [IsAuthenticated, IsOwnerOrGestor]
     serializer_class = OrderSerializer
     filterset_class = OrderFilter
     ordering_fields = ["created_at", "total"]
@@ -73,8 +87,15 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         items = OrderItem.objects.select_related("product")
         line = F("items__quantity") * F("items__unit_price")
+        orders = Order.objects.all()
+        if getattr(self, "swagger_fake_view", False):
+            # Geração do schema OpenAPI corre sem utilizador · schema generation has no user
+            return orders.none()
+        if not is_gestor(self.request.user):
+            # Camada 1: um cliente só vê as suas · layer 1: a customer only sees their own
+            orders = orders.filter(customer__user=self.request.user)
         return (
-            Order.objects.select_related("customer__user")
+            orders.select_related("customer__user")
             .prefetch_related(Prefetch("items", items))
             .annotate(
                 total=Coalesce(
@@ -84,6 +105,12 @@ class OrderViewSet(viewsets.ModelViewSet):
                 )
             )
         )
+
+    def perform_create(self, serializer):
+        # O cliente vem do token, nunca do corpo do pedido · customer comes from the token,
+        # never from the request body
+        customer, _ = Customer.objects.get_or_create(user=self.request.user)
+        serializer.save(customer=customer)
 
     @extend_schema(
         request=None,
@@ -101,6 +128,9 @@ class OrderViewSet(viewsets.ModelViewSet):
 
 
 class OrderItemViewSet(viewsets.ModelViewSet):
+    # Linhas avulsas de qualquer encomenda: só gestores; clientes usam a criação aninhada
+    # Loose lines of any order: gestores only; customers use nested order creation
+    permission_classes = [IsGestor]
     serializer_class = OrderItemSerializer
     filterset_fields = ["order", "product"]
     ordering_fields = ["quantity", "unit_price"]
@@ -111,6 +141,9 @@ class OrderItemViewSet(viewsets.ModelViewSet):
 
 
 class PaymentViewSet(viewsets.ModelViewSet):
+    # Pagamentos de todos: só gestores; clientes pagam via /orders/{id}/pay/
+    # Everyone's payments: gestores only; customers pay through /orders/{id}/pay/
+    permission_classes = [IsGestor]
     serializer_class = PaymentSerializer
     filterset_fields = ["status", "provider", "order"]
     ordering_fields = ["created_at", "amount"]
