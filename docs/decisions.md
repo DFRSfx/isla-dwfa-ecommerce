@@ -23,38 +23,49 @@ EN: one line per decision — what, why, rejected alternative. Grows ficha by fi
 - **Impacto de queries na listagem de 20 encomendas**: sem `prefetch_related` ocorrem **22 queries** (1 contagem + 1 encomendas + 20 queries N+1 de itens); com `prefetch_related(Prefetch("items", ...))` o endpoint corre em apenas **3 queries**.
 
 
-## Ficha 03 — autenticação, autorização e segurança · auth, authz and security
+## Ficha 03 — Parte 1: autenticação · authentication
 
-- **Tempos de vida dos tokens: access 30 min, refresh 1 dia, com rotação + blacklist** — um access roubado expira depressa; cada refresh usado é posto na blacklist, por isso reutilizá-lo dá `401 Token is blacklisted` e denuncia o roubo; alternativa rejeitada: access de horas/dias sem rotação.
-- **A SPA guarda os tokens em memória (store Pinia), não em `localStorage`** — qualquer XSS lê o `localStorage`; em memória o token morre com o separador e o custo é um novo login ao recarregar (aceitável com refresh de 1 dia). Alternativa adiada: refresh num cookie `HttpOnly` + `SameSite=Strict` (o JS não o lê), que exige uma vista própria a pôr o cookie e proteção CSRF no endpoint de refresh.
-- **`DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]`** — a API está fechada por omissão; cada vista que abre (`CategoryViewSet` `AllowAny`, leituras de `ProductViewSet`) di-lo num comentário; alternativa rejeitada: aberto por omissão e fechar vista a vista (esquecer uma = fuga).
-- **Papel = pertença ao grupo `gestores`, criado por migração de dados** (`shop/migrations/0002_create_gestores_group.py`) — existe em dev, CI e prod sem passos manuais; o `User` continua vazio; alternativa rejeitada: campo `is_manager` no `User`.
-- **Catálogo (produtos e categorias) legível por anónimos** — é a montra da loja; só a escrita de produtos exige gestor (`IsGestorOrReadOnly`).
-- **`/customers/`, `/payments/`, `/order-items/` só para gestores** — expõem dados de todos os clientes; um cliente cria linhas pela criação aninhada de `/orders/` e paga por `/orders/{id}/pay/`.
-- **Encomenda alheia = 404, com duas camadas** — `get_queryset()` filtra por `customer__user=request.user` (gestores veem tudo) e `IsOwnerOrGestor.has_object_permission` volta a verificar em retrieve/update/destroy/`pay`; `perform_create` tira o `customer` do token, e `customer`/`status`/`total` são `read_only_fields`.
-- **Throttle `auth` 10/minute só no login**, Argon2 como hasher principal (PBKDF2 em segundo para migrar hashes antigos), `min_length` 12, CORS só para `CORS_ALLOWED_ORIGINS` (`.env`, por omissão `http://localhost:5173`) e apenas em `/api/`.
-- **`check --deploy` limpo em `config.settings.prod`** — acrescentado `SECURE_HSTS_PRELOAD`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY`; `SECRET_KEY` vem do ambiente sem valor por omissão. Com `SECRET_KEY=x` (o valor do enunciado) o Django avisa `security.W009` — e bem, a chave é curta; com uma chave real (`python -c "import secrets; print(secrets.token_urlsafe(64))"`) dá `no issues (0 silenced)`.
-- **Teste de N+1 da Ficha 02 passou de ≤ 3 para ≤ 4 queries** — a query extra é o `is_gestor()` (pertença ao grupo) no `get_queryset`; continua constante, sem N+1.
+- **JWT (Bearer) para `/api/v1/`, sessões só para `/admin/` e para a Browsable API** — a SPA Vue (Aulas 05–06) corre noutra origem (`localhost:5173`) e um cliente mobile ou outro serviço deve reutilizar o mesmo login; com Bearer nada viaja sozinho, logo não há CSRF na API. Escolha por cliente: o back office por sessão (`SessionAuthentication` em segundo lugar), a SPA por JWT. Alternativa rejeitada para a SPA: sessão + cookie, que obrigaria a API e a SPA no mesmo site ou a `CORS_ALLOW_CREDENTIALS` e à dança do token CSRF.
+- **Tempos de vida: access 30 min, refresh 1 dia, `ROTATE_REFRESH_TOKENS` + `BLACKLIST_AFTER_ROTATION`** — o `exp` é a única revogação gratuita, por isso o access é curto; cada refresh usado vai para a blacklist e reutilizá-lo dá `401 Token is blacklisted`, o que denuncia um refresh roubado. Alternativa rejeitada: access de horas/dias sem rotação.
+- **Onde a SPA guarda os tokens: access só em memória (store Pinia), refresh no `localStorage`** — tokens no corpo da resposta, a SPA envia ela própria `Authorization: Bearer …`, sem CSRF. O access em memória desaparece com o separador; o refresh no `localStorage` permite recarregar a página sem novo login, e o risco de XSS fica limitado pela vida curta + rotação com blacklist (e, mais tarde, por uma CSP `script-src 'self'`). **Porque não a cookie `HttpOnly`:** é ilegível para o XSS, mas volta a viajar sozinha — o CSRF regressa (SameSite + token CSRF), exige API e SPA no mesmo site ou `CORS_ALLOW_CREDENTIALS` com flags de cookie cuidadosas, e uma vista própria para pôr e rodar a cookie; para o M1 o custo não compensa.
+- **`DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]`** — a API não confia em ninguém por omissão; cada vista que abre di-lo num comentário (`CategoryViewSet` `AllowAny`, leituras de `ProductViewSet`). Alternativa rejeitada: aberto por omissão e fechar vista a vista (esquecer uma = fuga).
+
+## Ficha 03 — Parte 2: autorização · authorization
+
+- **Papel = pertença ao grupo `gestores`, criado por migração de dados** (`shop/migrations/0002_create_gestores_group.py`) — existe em dev, CI e prod sem passos manuais e atribui-se no admin sem deploy; o `User` continua vazio e `is_staff`/`is_superuser` ficam só para o admin. O resultado de `is_gestor()` fica guardado no objeto do utilizador: uma query ao grupo por pedido, não uma por chamada. Alternativa rejeitada: campo `is_manager` no `User`.
+- **Catálogo (produtos e categorias) legível por anónimos** — é a montra da loja (matriz do slide 17); só a escrita de produtos exige gestor (`IsGestorOrReadOnly`).
+- **Encomendas com duas camadas, ambas obrigatórias** — `get_queryset()` filtra por `customer__user=request.user` (gestores veem tudo), por isso as listas só mostram as suas e uma encomenda alheia é **404** (não se revela que existe); `IsOwnerOrGestor.has_object_permission` volta a verificar em retrieve/update/destroy e em `pay`. `perform_create` tira o `customer` do token, nunca do corpo.
+- **Mass assignment: `customer`, `status`, `total` em `read_only_fields`** de `OrderSerializer`; `unit_price` e totais calculados no servidor (o dinheiro nunca vem do cliente). Um papel decide o resto: `get_serializer_class()` devolve `GestorOrderSerializer` (status escrevível, ex. `shipped`) a gestores; o cliente só muda o estado pela ação `pay` (`services.py`, 409 em estado errado).
+- **`/customers/`, `/payments/`, `/order-items/` só para gestores** (`IsGestor`) — expõem dados de todos os clientes; um cliente cria linhas pela criação aninhada de `/orders/` e paga por `/orders/{id}/pay/`.
 
 ### Matriz endpoint × papel
 
-| Endpoint | anónimo | cliente | gestor |
-|---|---|---|---|
-| `POST /api/v1/auth/token/` | 200 (credenciais válidas) · 401 · 429 à 11.ª/min | igual | igual |
-| `POST /api/v1/auth/token/refresh/` | 200 · 401 se reutilizado (blacklist) | igual | igual |
-| `GET /api/v1/me/` | 401 | 200 | 200 (`groups: ["gestores"]`) |
-| `GET /api/v1/categories/` (lista e detalhe) | 200 | 200 | 200 |
-| `GET /api/v1/products/` (lista e detalhe) | 200 | 200 | 200 |
-| `POST /api/v1/products/` | 401 | 403 | 201 |
-| `PATCH/PUT/DELETE /api/v1/products/{id}/` | 401 | 403 | 200 / 200 / 204 |
-| `GET /api/v1/orders/` | 401 | 200, só as suas | 200, todas |
-| `POST /api/v1/orders/` | 401 | 201 (`customer` = ele próprio) | 201 |
-| `GET/PATCH/DELETE /api/v1/orders/{id}/` — própria | 401 | 200 / 200 (`status` ignorado) / 204 | 200 / 200 / 204 |
-| `GET/PATCH/DELETE /api/v1/orders/{id}/` — alheia | 401 | 404 | 200 / 200 / 204 |
-| `POST /api/v1/orders/{id}/pay/` — própria | 401 | 200 (409 se não `pending`) | 200 |
-| `POST /api/v1/orders/{id}/pay/` — alheia | 401 | 404 | 200 |
-| `/api/v1/customers/`, `/payments/`, `/order-items/` | 401 | 403 | 200 / 201 |
+`shop/tests/test_auth.py` testa esta tabela linha a linha, pela mesma ordem (comentários `# 1.` … `# 9.`).
+
+| # | Endpoint | anónimo | cliente | gestor | Classe / mecanismo |
+|---|---|---|---|---|---|
+| 1 | `GET /categories/`, `/products/` (lista e detalhe) | 200 | 200 | 200 | `AllowAny` / `IsGestorOrReadOnly` (leitura pública) |
+| 2 | `POST` / `PATCH` / `DELETE /products/` | 401 | 403 | 201 / 200 / 204 | `IsGestorOrReadOnly` |
+| 3 | `GET /orders/` | 401 | 200, só as suas | 200, todas | filtro do `get_queryset` |
+| 4 | `GET /orders/{id}/` (de outro) | 401 | 404 (também `PATCH`, `DELETE`, `pay`) | 200 | filtro → 404 |
+| 5 | `POST /orders/` | 401 | 201, dono = eu | 201, dono = eu | `perform_create` + `customer` só de leitura |
+| 6 | `PATCH /orders/{id}/` (própria) | 401 | 200, sem mudar o `status` | 200, muda o `status` | `IsOwnerOrGestor` + `read_only_fields` / `GestorOrderSerializer` |
+| 7 | `POST /orders/{id}/pay/` (própria) | 401 | 200 (409 se não `pending`) | 200 | `has_object_permission` na ação |
+| 8 | `GET /customers/`, `/payments/`, `/order-items/` | 401 | 403 | 200 | `IsGestor` |
+| 9 | `GET /me/` | 401 | 200 | 200 | `IsAuthenticated` |
+| — | `POST /auth/token/` | 200 com credenciais válidas · 401 · 429 à 11.ª/min | igual | igual | `ScopedRateThrottle` (`auth`) |
+| — | `POST /auth/token/refresh/` | 200 · 401 se reutilizado | igual | igual | rotação + blacklist |
 
 ### Sem o filtro do `get_queryset`
 
-Com `orders.filter(customer__user=self.request.user)` comentado falham 5 testes: `test_list_orders_by_role[customer-own]` (o cliente passa a ver as encomendas de todos) e `test_other_customers_order_is_404[get|patch|delete|post-pay/]`. Nestes 4 a resposta passa a **403**, não 200: a segunda camada (`IsOwnerOrGestor`) ainda trava o acesso, mas confirma que a encomenda existe. Só a lista vaza dados de facto — é por isso que são precisas as duas camadas.
+Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes: `test_list_orders_by_role[customer-own]` (o cliente passa a ver as encomendas de todos — a lista vaza dados), `test_get_other_customers_order_by_role[customer-404]` e `test_other_customers_order_is_404_for_every_method[get|patch|delete|post-pay/]`. Nestes 5 a resposta passa a **403**, não 200: a segunda camada (`IsOwnerOrGestor`) ainda trava o acesso, mas confirma que a encomenda existe (IDOR por enumeração). Esquecer a primeira camada vaza a lista; esquecer a segunda deixa passar um `PATCH` forjado num id conhecido — por isso as duas.
+
+## Ficha 03 — Parte 3: hardening
+
+- **CORS só para `CORS_ALLOWED_ORIGINS`** (do `.env`, por omissão `http://localhost:5173`) e só em `^/api/.*$` (o admin fica de fora); `CorsMiddleware` em primeiro para o preflight `OPTIONS` (que não traz `Authorization`) nunca levar 401. Sem `CORS_ALLOW_CREDENTIALS` — não usamos cookies. Nunca `CORS_ALLOW_ALL_ORIGINS` fora de dev.
+- **Throttling** — `anon` 100/hour e `user` 1000/hour em toda a API, `auth` 10/minute só no login (`ThrottledTokenObtainPairView`): a 11.ª tentativa num minuto dá 429 com `Retry-After`. Throttling em vez de bloquear a conta (bloquear é um DoS contra os nossos próprios utilizadores). Atrás do Nginx (Aula 08) é preciso definir `NUM_PROXIES`, senão toda a gente partilha o IP do proxy.
+- **Passwords: Argon2 primeiro, PBKDF2 segundo** (os hashes antigos continuam válidos e são migrados no próximo login); `MinimumLengthValidator` com `min_length` 12. O `test.py` mantém o `MD5PasswordHasher` de propósito — os testes não medem hashing.
+- **Segredos** — `SECRET_KEY` vem do ambiente sem valor por omissão; `SECRET_KEY_FALLBACKS` (do `.env`) permite rodá-la sem fazer logout a toda a gente (assina sessões, CSRF, reposição de password e agora os JWT).
+- **`check --deploy` limpo em `config.settings.prod`** — acrescentados `SECURE_HSTS_PRELOAD`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY`. Com `SECRET_KEY=x` (o valor do enunciado) o Django avisa `security.W009` — e bem, a chave é curta; com uma chave real (gerada com `get_random_secret_key()`) dá `System check identified no issues (0 silenced)`.
+- **Injeção (A03)** — nenhum `raw()`, `RawSQL`, `extra()`, `mark_safe` ou `|safe` no código; tudo passa pelo ORM, que parametriza.
+- **O teste de N+1 da Ficha 02 passou de ≤ 3 para ≤ 4 queries** — a query extra é o `is_gestor()` (pertença ao grupo), uma por pedido; continua constante, sem N+1.

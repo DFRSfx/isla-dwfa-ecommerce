@@ -4,8 +4,16 @@ GESTORES = "gestores"
 
 
 def is_gestor(user):
-    """O papel é a pertença ao grupo, não um campo no User · the role is group membership."""
-    return user.is_authenticated and user.groups.filter(name=GESTORES).exists()
+    """
+    O papel é a pertença ao grupo, não um campo no User · the role is group membership.
+    Guardado no objeto do utilizador: uma query por pedido, não uma por chamada
+    · cached on the user object: one query per request, not one per call.
+    """
+    if not user.is_authenticated:
+        return False
+    if not hasattr(user, "_is_gestor"):
+        user._is_gestor = user.groups.filter(name=GESTORES).exists()
+    return user._is_gestor
 
 
 class IsGestor(BasePermission):

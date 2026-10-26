@@ -14,6 +14,7 @@ from .permissions import IsGestor, IsGestorOrReadOnly, IsOwnerOrGestor, is_gesto
 from .serializers import (
     CategorySerializer,
     CustomerSerializer,
+    GestorOrderSerializer,
     OrderItemSerializer,
     OrderSerializer,
     PaymentSerializer,
@@ -105,6 +106,12 @@ class OrderViewSet(viewsets.ModelViewSet):
                 )
             )
         )
+
+    def get_serializer_class(self):
+        # Gestores podem mudar o status; clientes não · gestores may write status; customers not
+        if is_gestor(self.request.user):
+            return GestorOrderSerializer
+        return OrderSerializer
 
     def perform_create(self, serializer):
         # O cliente vem do token, nunca do corpo do pedido · customer comes from the token,

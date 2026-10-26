@@ -125,8 +125,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        # customer vem do request.user (perform_create); status só muda via /pay/
-        # customer comes from request.user (perform_create); status only changes via /pay/
+        # customer vem do request.user (perform_create); para o cliente, status só muda via
+        # /pay/ · customer comes from request.user; for customers, status only changes via /pay/
         read_only_fields = ["customer", "status", "total", "created_at", "updated_at"]
 
     def create(self, validated_data):
@@ -150,6 +150,17 @@ class OrderSerializer(serializers.ModelSerializer):
                 product.stock -= quantity
                 product.save(update_fields=["stock"])
         return order
+
+
+class GestorOrderSerializer(OrderSerializer):
+    """
+    Um papel decide: o gestor pode mudar o status (ex.: shipped, cancelled); o dono e o
+    total continuam a ser decididos pelo servidor. · A role decides: gestores may change
+    status; owner and total are still server-decided.
+    """
+
+    class Meta(OrderSerializer.Meta):
+        read_only_fields = ["customer", "total", "created_at", "updated_at"]
 
 
 class PaymentSerializer(serializers.ModelSerializer):
