@@ -87,3 +87,35 @@ def pay_order(order: Order) -> Order:
         payment.save()
 
     return order
+
+
+def delete_order(order: Order) -> None:
+    """
+    Deletes a PENDING order, returning its items' quantities to stock and removing
+    its pending Payment (e.g. created by the seed). Payment.order is PROTECT, so
+    without this a seeded order raised ProtectedError (500).
+    Raises OrderConflictError (409) for any other status: paid/shipped orders are
+    financial history and are cancelled, not deleted.
+    """
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status != OrderStatus.PENDING:
+            raise OrderConflictError(
+                f"Order #{order.pk} cannot be deleted because status is '{order.status}'."
+                " Only pending orders can be deleted."
+            )
+
+        payment = Payment.objects.select_for_update().filter(order=order).first()
+        if payment is not None:
+            if payment.status != PaymentStatus.PENDING:
+                raise OrderConflictError(
+                    f"Order #{order.pk} has a payment with status '{payment.status}'."
+                )
+            payment.delete()
+
+        for item in order.items.all():
+            product = Product.objects.select_for_update().get(pk=item.product_id)
+            product.stock += item.quantity
+            product.save(update_fields=["stock"])
+
+        order.delete()

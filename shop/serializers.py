@@ -1,6 +1,8 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.db import transaction
+from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import Category, Customer, Order, OrderItem, Payment, Product
@@ -32,6 +34,19 @@ class ProductSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "category_name", "created_at", "updated_at"]
+        # Gerados pelo servidor quando omitidos · generated server-side when omitted
+        extra_kwargs = {"slug": {"required": False}, "sku": {"required": False}}
+
+    def create(self, validated_data):
+        if not validated_data.get("slug"):
+            base = slugify(validated_data["name"]) or "product"
+            slug, n = base, 2
+            while Product.objects.filter(slug=slug).exists():
+                slug, n = f"{base}-{n}", n + 1
+            validated_data["slug"] = slug
+        if not validated_data.get("sku"):
+            validated_data["sku"] = f"SKU-{uuid4().hex[:10].upper()}"
+        return super().create(validated_data)
 
     def validate_price(self, value):
         if value < Decimal("0.00"):
@@ -128,6 +143,24 @@ class OrderSerializer(serializers.ModelSerializer):
         # customer vem do request.user (perform_create); para o cliente, status só muda via
         # /pay/ · customer comes from request.user; for customers, status only changes via /pay/
         read_only_fields = ["customer", "status", "total", "created_at", "updated_at"]
+
+    def validate_items(self, items):
+        # A BD tem UniqueConstraint(order, product): repetir o produto daria 500
+        # The DB has UniqueConstraint(order, product): a repeated product would be a 500
+        products = [item["product"].pk for item in items]
+        if len(products) != len(set(products)):
+            raise serializers.ValidationError(
+                "Each product may appear only once; use quantity instead."
+            )
+        return items
+
+    def update(self, instance, validated_data):
+        # Itens (e stock) só se definem na criação · items (and stock) are set on creation only
+        if "items" in validated_data:
+            raise serializers.ValidationError(
+                {"items": "Items cannot be changed after the order is created."}
+            )
+        return super().update(instance, validated_data)
 
     def create(self, validated_data):
         items_data = validated_data.pop("items", [])

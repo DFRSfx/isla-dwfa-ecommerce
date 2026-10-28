@@ -109,15 +109,13 @@ def test_catalog_reads_are_public(actors, role, path):
 # 2. POST/PATCH/DELETE /products/ — 401 · 403 · ✓
 @pytest.mark.parametrize("role,expected", [("anon", 401), ("customer", 403), ("gestor", 201)])
 def test_create_product_by_role(actors, role, expected):
-    body = {
-        "name": "Lamp",
-        "slug": "lamp",
-        "sku": "LAMP-1",
-        "price": "9.90",
-        "stock": 3,
-        "category": CategoryFactory().id,
-    }
-    assert as_(actors[role]).post("/api/v1/products/", body).status_code == expected
+    # O corpo do enunciado, tal e qual: slug e sku são gerados pelo servidor
+    # The handout's body as-is: slug and sku are generated server-side
+    body = {"name": "Lamp", "price": "9.90", "stock": 3, "category": CategoryFactory().id}
+    r = as_(actors[role]).post("/api/v1/products/", body)
+    assert r.status_code == expected
+    if expected == 201:
+        assert r.json()["slug"] == "lamp" and r.json()["sku"].startswith("SKU-")
 
 
 @pytest.mark.parametrize("method,ok", [("patch", 200), ("delete", 204)], ids=["patch", "delete"])

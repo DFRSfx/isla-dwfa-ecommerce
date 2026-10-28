@@ -36,6 +36,8 @@ EN: one line per decision — what, why, rejected alternative. Grows ficha by fi
 - **Catálogo (produtos e categorias) legível por anónimos** — é a montra da loja (matriz do slide 17); só a escrita de produtos exige gestor (`IsGestorOrReadOnly`).
 - **Encomendas com duas camadas, ambas obrigatórias** — `get_queryset()` filtra por `customer__user=request.user` (gestores veem tudo), por isso as listas só mostram as suas e uma encomenda alheia é **404** (não se revela que existe); `IsOwnerOrGestor.has_object_permission` volta a verificar em retrieve/update/destroy e em `pay`. `perform_create` tira o `customer` do token, nunca do corpo.
 - **Mass assignment: `customer`, `status`, `total` em `read_only_fields`** de `OrderSerializer`; `unit_price` e totais calculados no servidor (o dinheiro nunca vem do cliente). Um papel decide o resto: `get_serializer_class()` devolve `GestorOrderSerializer` (status escrevível, ex. `shipped`) a gestores; o cliente só muda o estado pela ação `pay` (`services.py`, 409 em estado errado).
+- **Apagar uma encomenda só enquanto está `pending`** (`services.delete_order`, com `select_for_update`) — devolve as quantidades ao stock e apaga o pagamento pendente que o seed cria; `paid`/`shipped` são histórico financeiro → 409. Antes, o `PROTECT` de `Payment.order` dava 500 em qualquer encomenda do seed. Do mesmo modo, `items` só se definem na criação (`PATCH` com `items` → 400) e um produto repetido nos itens → 400, em vez do 500 da `UniqueConstraint(order, product)`.
+- **`slug` e `sku` gerados pelo servidor quando omitidos** no `POST /products/` — o corpo do enunciado (`name`, `price`, `stock`, `category`) dá 201 a um gestor.
 - **`/customers/`, `/payments/`, `/order-items/` só para gestores** (`IsGestor`) — expõem dados de todos os clientes; um cliente cria linhas pela criação aninhada de `/orders/` e paga por `/orders/{id}/pay/`.
 
 ### Matriz endpoint × papel
@@ -50,6 +52,7 @@ EN: one line per decision — what, why, rejected alternative. Grows ficha by fi
 | 4 | `GET /orders/{id}/` (de outro) | 401 | 404 (também `PATCH`, `DELETE`, `pay`) | 200 | filtro → 404 |
 | 5 | `POST /orders/` | 401 | 201, dono = eu | 201, dono = eu | `perform_create` + `customer` só de leitura |
 | 6 | `PATCH /orders/{id}/` (própria) | 401 | 200, sem mudar o `status` | 200, muda o `status` | `IsOwnerOrGestor` + `read_only_fields` / `GestorOrderSerializer` |
+| 6b | `DELETE /orders/{id}/` (própria) | 401 | 204 se `pending`, 409 nos outros estados | igual | `IsOwnerOrGestor` + `services.delete_order` |
 | 7 | `POST /orders/{id}/pay/` (própria) | 401 | 200 (409 se não `pending`) | 200 | `has_object_permission` na ação |
 | 8 | `GET /customers/`, `/payments/`, `/order-items/` | 401 | 403 | 200 | `IsGestor` |
 | 9 | `GET /me/` | 401 | 200 | 200 | `IsAuthenticated` |

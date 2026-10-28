@@ -252,3 +252,66 @@ def test_product_filter_search_and_ordering():
     # ordered descending by price
     names = [item["name"] for item in data["results"]]
     assert names == ["Floor Lamp", "Desk Lamp"]
+
+
+@pytest.mark.django_db
+def test_delete_pending_order_restores_stock_and_drops_pending_payment():
+    """
+    Regression: Payment.order is PROTECT, so deleting a seeded order (which always has a
+    pending Payment) raised ProtectedError -> 500. Now the pending payment goes with it
+    and the items' quantities go back to stock.
+    """
+    order = OrderFactory(status=OrderStatus.PENDING)
+    product = ProductFactory(stock=7)
+    OrderItemFactory(order=order, product=product, quantity=3)
+    PaymentFactory(order=order, status=PaymentStatus.PENDING)
+
+    response = client_for(order.customer.user).delete(f"/api/v1/orders/{order.id}/")
+    assert response.status_code == 204
+    assert not Order.objects.filter(pk=order.pk).exists()
+    assert not Payment.objects.filter(order_id=order.pk).exists()
+    product.refresh_from_db()
+    assert product.stock == 10
+
+
+@pytest.mark.django_db
+def test_delete_paid_order_is_409():
+    order = OrderFactory(status=OrderStatus.PAID)
+    PaymentFactory(order=order, status=PaymentStatus.COMPLETED)
+
+    response = client_for(order.customer.user).delete(f"/api/v1/orders/{order.id}/")
+    assert response.status_code == 409
+    assert Order.objects.filter(pk=order.pk).exists()
+
+
+@pytest.mark.django_db
+def test_patch_order_items_is_400_not_500():
+    """Regression: writable nested items on update hit DRF's AssertionError -> 500."""
+    order = OrderFactory()
+    product = ProductFactory()
+    response = client_for(order.customer.user).patch(
+        f"/api/v1/orders/{order.id}/",
+        {"items": [{"product": product.id, "quantity": 1}]},
+        format="json",
+    )
+    assert response.status_code == 400
+    assert "items" in response.json()
+
+
+@pytest.mark.django_db
+def test_nested_order_with_repeated_product_is_400_not_500():
+    """Regression: a repeated product violated UniqueConstraint(order, product) -> 500."""
+    customer = CustomerFactory()
+    product = ProductFactory(stock=10)
+    payload = {
+        "shipping_address": "Rua Repetida, 1",
+        "items": [
+            {"product": product.id, "quantity": 1},
+            {"product": product.id, "quantity": 2},
+        ],
+    }
+    response = client_for(customer.user).post("/api/v1/orders/", payload, format="json")
+    assert response.status_code == 400
+    assert "items" in response.json()
+    product.refresh_from_db()
+    assert product.stock == 10

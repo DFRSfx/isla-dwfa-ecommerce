@@ -20,7 +20,7 @@ from .serializers import (
     PaymentSerializer,
     ProductSerializer,
 )
-from .services import pay_order
+from .services import delete_order, pay_order
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -118,6 +118,20 @@ class OrderViewSet(viewsets.ModelViewSet):
         # never from the request body
         customer, _ = Customer.objects.get_or_create(user=self.request.user)
         serializer.save(customer=customer)
+
+    @extend_schema(
+        responses={
+            204: None,
+            409: OpenApiResponse(description="Only pending orders can be deleted"),
+        },
+    )
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        # Só pendentes; devolve o stock e apaga o pagamento pendente (409 nos outros estados)
+        # Pending only; restores stock and drops the pending payment (409 otherwise)
+        delete_order(instance)
 
     @extend_schema(
         request=None,
