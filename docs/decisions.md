@@ -56,6 +56,11 @@ EN: one line per decision — what, why, rejected alternative. Grows ficha by fi
 | 7 | `POST /orders/{id}/pay/` (própria) | 401 | 200 (409 se não `pending`) | 200 | `has_object_permission` na ação |
 | 8 | `GET /customers/`, `/payments/`, `/order-items/` | 401 | 403 | 200 | `IsGestor` |
 | 9 | `GET /me/` | 401 | 200 | 200 | `IsAuthenticated` |
+| 10 | `GET /reviews/`, `/reviews/{id}/` | 200 | 200 | 200 | `AllowAny` / `IsReviewOwnerOrGestorOrReadOnly` (montra pública) |
+| 11 | `POST /reviews/` | 401 | 201 (se comprou o produto) | 201 (se comprou o produto) | `IsReviewOwnerOrGestorOrReadOnly` + compra verificada |
+| 12 | `PATCH` / `DELETE /reviews/{id}/` | 401 | 200 / 204 (própria), 403 (alheia) | 200 / 204 (qualquer) | `IsReviewOwnerOrGestorOrReadOnly` (moderação/dono) |
+| 13 | `GET`, `POST`, `PATCH`, `DELETE /coupons/` | 401 | 403 | 200 / 201 / 204 | `IsGestor` (gestão interna de promoções) |
+| 14 | `POST /coupons/validate/` | 401 | 200 (se válido), 400 (se inválido) | 200 / 400 | `IsAuthenticated` + `validate_coupon_code` |
 | — | `POST /auth/token/` | 200 com credenciais válidas · 401 · 429 à 11.ª/min | igual | igual | `ScopedRateThrottle` (`auth`) |
 | — | `POST /auth/token/refresh/` | 200 · 401 se reutilizado | igual | igual | rotação + blacklist |
 
@@ -72,3 +77,17 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **`check --deploy` limpo em `config.settings.prod`** — acrescentados `SECURE_HSTS_PRELOAD`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY`. Com `SECRET_KEY=x` (o valor do enunciado) o Django avisa `security.W009` — e bem, a chave é curta; com uma chave real (gerada com `get_random_secret_key()`) dá `System check identified no issues (0 silenced)`.
 - **Injeção (A03)** — nenhum `raw()`, `RawSQL`, `extra()`, `mark_safe` ou `|safe` no código; tudo passa pelo ORM, que parametriza.
 - **O teste de N+1 da Ficha 02 passou de ≤ 3 para ≤ 4 queries** — a query extra é o `is_gestor()` (pertença ao grupo), uma por pedido; continua constante, sem N+1.
+
+## Milestone 1 (M1) — Recursos de Domínio por Membro
+
+- **Recurso de Membro 1: `Review` (Avaliações de Produtos)**:
+  - **Leitura pública (`AllowAny`)**: as avaliações e classificações fazem parte da montra e catálogo da loja; qualquer utilizador (mesmo anónimo) pode ler as reviews de produtos.
+  - **Regra de compra verificada (`customer_has_purchased_product`)**: um cliente só pode avaliar produtos que constem em encomendas suas com estado `paid` ou `shipped`, prevenindo spam e falsas avaliações na plataforma.
+  - **Unicidade por cliente e produto**: garantida na base de dados por `UniqueConstraint(fields=["product", "customer"])` e no serializer em `validate()`.
+  - **Permissões por objeto**: autor da avaliação pode atualizar e remover a sua avaliação; gestores do grupo `gestores` têm privilégios de moderação e podem apagar avaliações abusivas; clientes terceiros recebem `403 Forbidden`.
+  - **Prevenção de N+1**: consulta otimizada no `ReviewViewSet.get_queryset()` com `select_related("product", "customer__user")`.
+
+- **Recurso de Membro 2: `Coupon` (Cupões de Desconto)**:
+  - **Gestão restrita a gestores (`IsGestor`)**: a listagem, criação, edição e remoção de cupões (`/api/v1/coupons/`) é exclusiva de gestores da loja. Clientes e anónimos não têm acesso de leitura ou escrita ao inventário de cupões (`403` / `401`).
+  - **Validação atómica de cupões (`/api/v1/coupons/validate/`)**: ação customizada com permissão `IsAuthenticated` que permite a qualquer cliente submeter um código para verificar elegibilidade, percentagem de desconto e validade temporal, sem enumerar outros cupões.
+  - **Normalização e integridade**: código do cupão normalizado para maiúsculas (`UPPERCASE`); `CheckConstraint` garantem percentagem entre 1 e 100%, `times_used <= max_uses` e data limite posterior à data de início (`valid_to > valid_from`).

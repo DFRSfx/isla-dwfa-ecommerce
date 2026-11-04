@@ -1,14 +1,32 @@
+from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
-from accounts.factories import UserFactory
-from shop.models import Category, Customer, Order, OrderItem, OrderStatus, Payment, Product
+from shop.models import (
+    Category,
+    Coupon,
+    Customer,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    PaymentStatus,
+    Product,
+    Review,
+)
+
+User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Seed database with idempotent sample data for shop"
+    help = (
+        "Seed database with idempotent sample data for shop (including gestor and member resources)"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -26,6 +44,21 @@ class Command(BaseCommand):
         num_orders = options["orders"]
 
         self.stdout.write(self.style.NOTICE("Seeding shop domain data..."))
+
+        # 0. Gestor (Role: gestores group)
+        gestores_group, _ = Group.objects.get_or_create(name="gestores")
+        gestor_user, created = User.objects.get_or_create(
+            username="gestor",
+            defaults={
+                "email": "gestor@example.com",
+                "first_name": "Gestor",
+                "last_name": "Loja",
+                "is_staff": True,
+            },
+        )
+        gestor_user.set_password("pass1234")
+        gestor_user.save()
+        gestor_user.groups.add(gestores_group)
 
         # 1. Categories
         categories = []
@@ -57,18 +90,22 @@ class Command(BaseCommand):
             )
             products.append(product)
 
-        # 3. Customers
+        # 3. Customers (at least 3 known owners with pass1234 password)
         customers = []
         for i in range(1, num_customers + 1):
-            username = f"customer_{i}"
-            user, _ = UserFactory._meta.model.objects.get_or_create(
+            username = f"cliente{i}" if i <= 3 else f"customer_{i}"
+            email = f"{username}@example.com"
+            user, _ = User.objects.get_or_create(
                 username=username,
                 defaults={
-                    "email": f"{username}@example.com",
-                    "first_name": f"Customer{i}",
-                    "last_name": f"User{i}",
+                    "email": email,
+                    "first_name": f"Cliente{i}",
+                    "last_name": f"Sobrenome{i}",
                 },
             )
+            user.set_password("pass1234")
+            user.save()
+
             customer, _ = Customer.objects.get_or_create(
                 user=user,
                 defaults={
@@ -78,17 +115,26 @@ class Command(BaseCommand):
             )
             customers.append(customer)
 
-        # 4. Orders & OrderItems & Payments
+        # 4. Orders & OrderItems & Payments (covering pending, paid, shipped, cancelled)
+        order_statuses = [
+            OrderStatus.PENDING,
+            OrderStatus.PAID,
+            OrderStatus.SHIPPED,
+            OrderStatus.CANCELLED,
+        ]
+        created_orders = []
         for i in range(1, num_orders + 1):
             customer = customers[(i - 1) % len(customers)]
+            status = order_statuses[(i - 1) % len(order_statuses)]
             order, _ = Order.objects.get_or_create(
                 id=i,
                 defaults={
                     "customer": customer,
-                    "status": OrderStatus.PENDING if i % 2 == 1 else OrderStatus.PAID,
+                    "status": status,
                     "shipping_address": f"Address for order #{i}",
                 },
             )
+            created_orders.append(order)
 
             # Order items: deterministic selection of 2 products
             prod_sample = [
@@ -106,21 +152,103 @@ class Command(BaseCommand):
                 )
 
             # Payment for order
+            payment_status = (
+                PaymentStatus.COMPLETED
+                if order.status in (OrderStatus.PAID, OrderStatus.SHIPPED)
+                else PaymentStatus.PENDING
+            )
             Payment.objects.get_or_create(
                 order=order,
                 defaults={
                     "amount": Decimal("49.99"),
-                    "status": "completed" if order.status == OrderStatus.PAID else "pending",
+                    "status": payment_status,
                     "provider": "stripe",
                     "transaction_id": f"txn_{i:06d}",
                     "metadata": {"seeded": True, "order_id": order.id},
                 },
             )
 
+        # 5. Member 1 Resource: Reviews (seeded for customers with paid/shipped orders)
+        now = timezone.now()
+        review_count = 0
+        for order in created_orders:
+            if order.status in (OrderStatus.PAID, OrderStatus.SHIPPED):
+                for item in order.items.all():
+                    _, created_rev = Review.objects.get_or_create(
+                        customer=order.customer,
+                        product=item.product,
+                        defaults={
+                            "rating": 4 if item.product.id % 2 == 0 else 5,
+                            "title": f"Excelente produto {item.product.name}!",
+                            "comment": (
+                                "Comprei este artigo e a qualidade superou as minhas expectativas. "
+                                "Recomendo vivamente a compra!"
+                            ),
+                        },
+                    )
+                    if created_rev:
+                        review_count += 1
+
+        # 6. Member 2 Resource: Coupons
+        coupons_data = [
+            {
+                "code": "BEMVINDO10",
+                "discount_percent": 10,
+                "valid_from": now - timedelta(days=10),
+                "valid_to": now + timedelta(days=60),
+                "max_uses": 100,
+                "times_used": 5,
+                "is_active": True,
+            },
+            {
+                "code": "PROMO20",
+                "discount_percent": 20,
+                "valid_from": now - timedelta(days=5),
+                "valid_to": now + timedelta(days=30),
+                "max_uses": 50,
+                "times_used": 12,
+                "is_active": True,
+            },
+            {
+                "code": "BLACKFRIDAY",
+                "discount_percent": 30,
+                "valid_from": now - timedelta(days=2),
+                "valid_to": now + timedelta(days=90),
+                "max_uses": 500,
+                "times_used": 42,
+                "is_active": True,
+            },
+            {
+                "code": "EXPIRADO",
+                "discount_percent": 15,
+                "valid_from": now - timedelta(days=30),
+                "valid_to": now - timedelta(days=1),
+                "max_uses": 20,
+                "times_used": 3,
+                "is_active": True,
+            },
+            {
+                "code": "ESGOTADO",
+                "discount_percent": 50,
+                "valid_from": now - timedelta(days=10),
+                "valid_to": now + timedelta(days=30),
+                "max_uses": 10,
+                "times_used": 10,
+                "is_active": True,
+            },
+        ]
+
+        for c_data in coupons_data:
+            Coupon.objects.get_or_create(
+                code=c_data["code"],
+                defaults=c_data,
+            )
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Successfully seeded: {Category.objects.count()} categories, "
                 f"{Product.objects.count()} products, {Customer.objects.count()} customers, "
-                f"{Order.objects.count()} orders."
+                f"{Order.objects.count()} orders, {Review.objects.count()} reviews, "
+                f"{Coupon.objects.count()} coupons, 1 gestor (gestor@example.com / pass1234)."
             )
         )

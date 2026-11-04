@@ -4,6 +4,60 @@ info:
   version: 1.0.0
   description: E-Commerce REST API - DWFA 2026/27 (ISLA Gaia)
 paths:
+  /api/v1/auth/token/:
+    post:
+      operationId: v1_auth_token_create
+      description: |-
+        POST /api/v1/auth/token/ com throttling próprio (scope "auth", 10/minute) contra
+        ataques de força bruta às passwords. · Login with its own throttle against brute force.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/v1/auth/token/refresh/:
+    post:
+      operationId: v1_auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
   /api/v1/categories/:
     get:
       operationId: v1_categories_list
@@ -32,8 +86,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
       - {}
       responses:
         '200':
@@ -58,8 +112,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
       - {}
       responses:
         '200':
@@ -68,6 +122,235 @@ paths:
               schema:
                 $ref: '#/components/schemas/Category'
           description: ''
+  /api/v1/coupons/:
+    get:
+      operationId: v1_coupons_list
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: min_discount
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCouponList'
+          description: ''
+    post:
+      operationId: v1_coupons_create
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+  /api/v1/coupons/{id}/:
+    get:
+      operationId: v1_coupons_retrieve
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this coupon.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+    put:
+      operationId: v1_coupons_update
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this coupon.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Coupon'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+    patch:
+      operationId: v1_coupons_partial_update
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this coupon.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCoupon'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCoupon'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCoupon'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+    delete:
+      operationId: v1_coupons_destroy
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this coupon.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/coupons/validate/:
+    post:
+      operationId: v1_coupons_validate_create
+      description: |-
+        Recurso de Membro 2: Cupões de Desconto
+        - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+        - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponValidate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CouponValidate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CouponValidate'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Coupon is valid
+        '400':
+          description: Invalid or expired coupon
   /api/v1/customers/:
     get:
       operationId: v1_customers_list
@@ -93,9 +376,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -120,9 +402,8 @@ paths:
               $ref: '#/components/schemas/Customer'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -143,9 +424,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -177,9 +457,8 @@ paths:
               $ref: '#/components/schemas/Customer'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -210,9 +489,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCustomer'
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -232,12 +510,28 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '204':
           description: No response body
+  /api/v1/me/:
+    get:
+      operationId: v1_me_retrieve
+      description: GET /api/v1/me/ — quem sou eu, para a SPA depois do login · who
+        am I, for the SPA.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
   /api/v1/order-items/:
     get:
       operationId: v1_order_items_list
@@ -271,9 +565,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -298,9 +591,8 @@ paths:
               $ref: '#/components/schemas/OrderItem'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -321,9 +613,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -355,9 +646,8 @@ paths:
               $ref: '#/components/schemas/OrderItem'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -388,9 +678,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedOrderItem'
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -410,9 +699,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '204':
           description: No response body
@@ -422,6 +710,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: query
         name: created_after
@@ -462,9 +754,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -477,6 +768,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       tags:
       - v1
       requestBody:
@@ -492,9 +787,8 @@ paths:
               $ref: '#/components/schemas/Order'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -508,6 +802,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: path
         name: id
@@ -518,9 +816,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -533,6 +830,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: path
         name: id
@@ -555,9 +856,8 @@ paths:
               $ref: '#/components/schemas/Order'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -570,6 +870,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: path
         name: id
@@ -591,9 +895,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedOrder'
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -606,6 +909,10 @@ paths:
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: path
         name: id
@@ -616,18 +923,23 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '204':
           description: No response body
+        '409':
+          description: Only pending orders can be deleted
   /api/v1/orders/{id}/pay/:
     post:
       operationId: v1_orders_pay_create
       description: |-
         Order endpoint with optimized prefetching and annotated total to prevent N+1.
         Includes custom non-CRUD action: /api/v1/orders/{id}/pay/
+
+        Two authorization layers: get_queryset() only returns the caller's orders
+        (gestores see all), so another customer's order is 404; IsOwnerOrGestor
+        re-checks ownership per object on retrieve/update/destroy/pay.
       parameters:
       - in: path
         name: id
@@ -638,9 +950,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -697,9 +1008,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -724,9 +1034,8 @@ paths:
               $ref: '#/components/schemas/Payment'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -747,9 +1056,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -781,9 +1089,8 @@ paths:
               $ref: '#/components/schemas/Payment'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -814,9 +1121,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedPayment'
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -836,9 +1142,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '204':
           description: No response body
@@ -890,9 +1195,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -920,9 +1224,8 @@ paths:
               $ref: '#/components/schemas/Product'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -946,9 +1249,8 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -983,9 +1285,8 @@ paths:
               $ref: '#/components/schemas/Product'
         required: true
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -1019,9 +1320,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedProduct'
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -1044,9 +1344,224 @@ paths:
       tags:
       - v1
       security:
+      - jwtAuth: []
       - cookieAuth: []
-      - basicAuth: []
-      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/reviews/:
+    get:
+      operationId: v1_reviews_list
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: integer
+      - in: query
+        name: min_rating
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: rating
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReviewList'
+          description: ''
+    post:
+      operationId: v1_reviews_create
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Review'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Review'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+  /api/v1/reviews/{id}/:
+    get:
+      operationId: v1_reviews_retrieve
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this review.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+    put:
+      operationId: v1_reviews_update
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this review.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Review'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Review'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+    patch:
+      operationId: v1_reviews_partial_update
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this review.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReview'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReview'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReview'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+    delete:
+      operationId: v1_reviews_destroy
+      description: |-
+        Recurso de Membro 1: Avaliações de Produtos
+        - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+        - Criação apenas para clientes autenticados que compraram o produto;
+        - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+        - Evita N+1 através de select_related("product", "customer__user").
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this review.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
       responses:
         '204':
           description: No response body
@@ -1071,6 +1586,60 @@ components:
       - id
       - name
       - slug
+    Coupon:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+        discount_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        max_uses:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        times_used:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+        is_valid:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - discount_percent
+      - id
+      - is_valid
+      - times_used
+      - valid_from
+      - valid_to
+    CouponValidate:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 50
+      required:
+      - code
     Customer:
       type: object
       properties:
@@ -1102,6 +1671,26 @@ components:
       - id
       - user
       - username
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        groups:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - groups
+      - id
+      - username
     Order:
       type: object
       properties:
@@ -1110,6 +1699,7 @@ components:
           readOnly: true
         customer:
           type: integer
+          readOnly: true
         customer_username:
           type: string
           readOnly: true
@@ -1162,8 +1752,9 @@ components:
           readOnly: true
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         unit_price:
           type: string
           format: decimal
@@ -1188,8 +1779,9 @@ components:
           readOnly: true
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         unit_price:
           type: string
           format: decimal
@@ -1235,6 +1827,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Category'
+    PaginatedCouponList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
     PaginatedCustomerList:
       type: object
       required:
@@ -1350,6 +1965,66 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedReviewList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+    PatchedCoupon:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+        discount_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        max_uses:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        times_used:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+        is_valid:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedCustomer:
       type: object
       properties:
@@ -1383,6 +2058,7 @@ components:
           readOnly: true
         customer:
           type: integer
+          readOnly: true
         customer_username:
           type: string
           readOnly: true
@@ -1426,8 +2102,9 @@ components:
           readOnly: true
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         unit_price:
           type: string
           format: decimal
@@ -1488,10 +2165,46 @@ components:
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
         stock:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         is_active:
           type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedReview:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        product_name:
+          type: string
+          readOnly: true
+        customer:
+          type: integer
+          readOnly: true
+        customer_username:
+          type: string
+          readOnly: true
+        rating:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        title:
+          type: string
+          maxLength: 150
+        comment:
+          type: string
         created_at:
           type: string
           format: date-time
@@ -1572,8 +2285,9 @@ components:
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
         stock:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         is_active:
           type: boolean
         created_at:
@@ -1591,14 +2305,87 @@ components:
       - id
       - name
       - price
-      - sku
-      - slug
       - updated_at
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        product_name:
+          type: string
+          readOnly: true
+        customer:
+          type: integer
+          readOnly: true
+        customer_username:
+          type: string
+          readOnly: true
+        rating:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        title:
+          type: string
+          maxLength: 150
+        comment:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - customer_username
+      - id
+      - product
+      - product_name
+      - updated_at
+    TokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - password
+      - refresh
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
   securitySchemes:
-    basicAuth:
-      type: http
-      scheme: basic
     cookieAuth:
       type: apiKey
       in: cookie
       name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
