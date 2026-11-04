@@ -1,0 +1,176 @@
+import pytest
+from django.contrib.auth.models import Group
+from rest_framework.test import APIClient
+
+from accounts.factories import UserFactory
+from shop.factories import (
+    CustomerFactory,
+    OrderFactory,
+    OrderItemFactory,
+    ProductFactory,
+    ReviewFactory,
+)
+from shop.models import OrderStatus, Review
+
+
+def client_for(user):
+    api = APIClient()
+    api.force_authenticate(user=user)
+    return api
+
+
+def gestor_client():
+    gestor = UserFactory()
+    gestor.groups.add(Group.objects.get(name="gestores"))
+    return client_for(gestor)
+
+
+@pytest.mark.django_db
+def test_review_list_is_public_and_filterable():
+    """
+    Test 1 (Lista):
+    GET /api/v1/reviews/ é público (AllowAny), paginado e filtrável por rating e produto.
+    """
+    product = ProductFactory.create()
+    customer = CustomerFactory.create()
+    ReviewFactory.create_batch(5, product=product)
+
+    client = APIClient()  # anónimo
+    response = client.get("/api/v1/reviews/")
+    assert response.status_code == 200
+    body = response.json()
+    assert "results" in body
+    assert body["count"] == 5
+
+    # Filtragem por rating
+    ReviewFactory.create(customer=customer, product=ProductFactory.create(), rating=1)
+    response_filter = client.get("/api/v1/reviews/?rating=1")
+    assert response_filter.status_code == 200
+    assert response_filter.json()["count"] == 1
+
+
+@pytest.mark.django_db
+def test_customer_can_create_review_for_purchased_product():
+    """
+    Test 2 (Criação):
+    Cliente autenticado que comprou o produto (encomenda PAID/SHIPPED) consegue criar avaliação.
+    """
+    customer = CustomerFactory.create()
+    product = ProductFactory.create()
+
+    # Cria encomenda paga para satisfazer a regra de compra verificada
+    order = OrderFactory.create(customer=customer, status=OrderStatus.PAID)
+    OrderItemFactory.create(order=order, product=product)
+
+    client = client_for(customer.user)
+    response = client.post(
+        "/api/v1/reviews/",
+        {
+            "product": product.id,
+            "rating": 5,
+            "title": "Adorei este produto",
+            "comment": "Qualidade espetacular, super recomendo!",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["rating"] == 5
+    assert data["customer"] == customer.id
+    assert data["product"] == product.id
+    assert Review.objects.filter(customer=customer, product=product).exists()
+
+
+@pytest.mark.django_db
+def test_customer_cannot_review_unpurchased_or_duplicate():
+    """
+    Test 3 (Regras de Negócio):
+    - Rejeita avaliação se o cliente não tiver encomenda concluída do produto.
+    - Rejeita avaliação duplicada no mesmo produto pelo mesmo cliente.
+    """
+    customer = CustomerFactory.create()
+    product = ProductFactory.create()
+    client = client_for(customer.user)
+
+    # 1. Sem compra concluída -> 400
+    response_no_purchase = client.post(
+        "/api/v1/reviews/",
+        {"product": product.id, "rating": 5, "title": "Tentativa sem compra"},
+    )
+    assert response_no_purchase.status_code == 400
+    assert "purchased" in str(response_no_purchase.json())
+
+    # Criar encomenda paga
+    order = OrderFactory.create(customer=customer, status=OrderStatus.PAID)
+    OrderItemFactory.create(order=order, product=product)
+
+    # Primeira avaliação -> 201
+    resp1 = client.post(
+        "/api/v1/reviews/",
+        {"product": product.id, "rating": 4, "title": "Primeira avaliação"},
+    )
+    assert resp1.status_code == 201
+
+    # Segunda avaliação para o mesmo produto -> 400
+    resp2 = client.post(
+        "/api/v1/reviews/",
+        {"product": product.id, "rating": 5, "title": "Segunda avaliação repetida"},
+    )
+    assert resp2.status_code == 400
+    assert "already reviewed" in str(resp2.json())
+
+
+@pytest.mark.django_db
+def test_review_rating_validation_limits():
+    """
+    Test 3b (Validação de limites):
+    Rating tem de estar entre 1 e 5 estrelas.
+    """
+    customer = CustomerFactory.create()
+    product = ProductFactory.create()
+    order = OrderFactory.create(customer=customer, status=OrderStatus.SHIPPED)
+    OrderItemFactory.create(order=order, product=product)
+
+    client = client_for(customer.user)
+    response_zero = client.post("/api/v1/reviews/", {"product": product.id, "rating": 0})
+    assert response_zero.status_code == 400
+
+    response_six = client.post("/api/v1/reviews/", {"product": product.id, "rating": 6})
+    assert response_six.status_code == 400
+
+
+@pytest.mark.django_db
+def test_review_authorization_update_and_delete():
+    """
+    Test 4 (Autorização por Objeto e Papel):
+    - O autor pode atualizar e apagar a sua avaliação (200 / 204).
+    - Outro cliente recebe 403 Forbidden ao tentar modificar ou apagar.
+    - O gestor pode apagar qualquer avaliação (moderação) -> 204.
+    """
+    author = CustomerFactory.create()
+    other_customer = CustomerFactory.create()
+    product = ProductFactory.create()
+
+    review = ReviewFactory.create(customer=author, product=product, rating=4, title="Original")
+
+    # Outro cliente tenta atualizar -> 403
+    other_client = client_for(other_customer.user)
+    resp_other_patch = other_client.patch(f"/api/v1/reviews/{review.id}/", {"rating": 1})
+    assert resp_other_patch.status_code == 403
+
+    # Outro cliente tenta apagar -> 403
+    resp_other_delete = other_client.delete(f"/api/v1/reviews/{review.id}/")
+    assert resp_other_delete.status_code == 403
+
+    # Autor atualiza -> 200
+    author_client = client_for(author.user)
+    resp_author_patch = author_client.patch(
+        f"/api/v1/reviews/{review.id}/", {"title": "Título Atualizado"}
+    )
+    assert resp_author_patch.status_code == 200
+    assert resp_author_patch.json()["title"] == "Título Atualizado"
+
+    # Gestor modera e apaga -> 204
+    g_client = gestor_client()
+    resp_gestor_delete = g_client.delete(f"/api/v1/reviews/{review.id}/")
+    assert resp_gestor_delete.status_code == 204
+    assert not Review.objects.filter(id=review.id).exists()

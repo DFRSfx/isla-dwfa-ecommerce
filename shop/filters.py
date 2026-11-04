@@ -1,6 +1,6 @@
 import django_filters
 
-from .models import Order, Product
+from .models import Coupon, Order, Product, Review
 
 
 class ProductFilter(django_filters.FilterSet):
@@ -24,3 +24,24 @@ class OrderFilter(django_filters.FilterSet):
     class Meta:
         model = Order
         fields = ["status", "customer", "created_after", "created_before"]
+
+
+class ReviewFilter(django_filters.FilterSet):
+    product = django_filters.NumberFilter(field_name="product__id")
+    customer = django_filters.NumberFilter(field_name="customer__id")
+    rating = django_filters.NumberFilter(field_name="rating")
+    min_rating = django_filters.NumberFilter(field_name="rating", lookup_expr="gte")
+
+    class Meta:
+        model = Review
+        fields = ["product", "customer", "rating", "min_rating"]
+
+
+class CouponFilter(django_filters.FilterSet):
+    code = django_filters.CharFilter(field_name="code", lookup_expr="icontains")
+    is_active = django_filters.BooleanFilter(field_name="is_active")
+    min_discount = django_filters.NumberFilter(field_name="discount_percent", lookup_expr="gte")
+
+    class Meta:
+        model = Coupon
+        fields = ["code", "is_active", "min_discount"]

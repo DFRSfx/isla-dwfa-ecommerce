@@ -42,3 +42,26 @@ class IsOwnerOrGestor(BasePermission):
 
     def has_object_permission(self, request, view, obj):
         return is_gestor(request.user) or obj.customer.user_id == request.user.id
+
+
+class IsReviewOwnerOrGestorOrReadOnly(BasePermission):
+    """
+    Avaliações de produtos (Recurso Membro):
+    - Leitura pública (AllowAny) para exibir na montra/catálogo.
+    - Criação apenas para clientes autenticados.
+    - Alteração e remoção restritas ao próprio autor da avaliação ou a gestores.
+    """
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and (is_gestor(request.user) or obj.customer.user_id == request.user.id)
+        )

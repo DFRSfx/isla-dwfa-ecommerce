@@ -8,19 +8,28 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .filters import OrderFilter, ProductFilter
-from .models import Category, Customer, Order, OrderItem, Payment, Product
-from .permissions import IsGestor, IsGestorOrReadOnly, IsOwnerOrGestor, is_gestor
+from .filters import CouponFilter, OrderFilter, ProductFilter, ReviewFilter
+from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
+from .permissions import (
+    IsGestor,
+    IsGestorOrReadOnly,
+    IsOwnerOrGestor,
+    IsReviewOwnerOrGestorOrReadOnly,
+    is_gestor,
+)
 from .serializers import (
     CategorySerializer,
+    CouponSerializer,
+    CouponValidateSerializer,
     CustomerSerializer,
     GestorOrderSerializer,
     OrderItemSerializer,
     OrderSerializer,
     PaymentSerializer,
     ProductSerializer,
+    ReviewSerializer,
 )
-from .services import delete_order, pay_order
+from .services import delete_order, pay_order, validate_coupon_code
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -172,3 +181,64 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Payment.objects.select_related("order")
+
+
+class ReviewViewSet(viewsets.ModelViewSet):
+    """
+    Recurso de Membro 1: Avaliações de Produtos
+    - Leitura pública (montra da loja com paginação e ordenação por estrelas);
+    - Criação apenas para clientes autenticados que compraram o produto;
+    - Atualização e remoção restritas ao autor da avaliação ou a gestores;
+    - Evita N+1 através de select_related("product", "customer__user").
+    """
+
+    permission_classes = [IsReviewOwnerOrGestorOrReadOnly]
+    serializer_class = ReviewSerializer
+    filterset_class = ReviewFilter
+    search_fields = ["title", "comment", "product__name"]
+    ordering_fields = ["rating", "created_at"]
+    ordering = ["-created_at"]
+
+    def get_queryset(self):
+        return Review.objects.select_related("product", "customer__user")
+
+    def perform_create(self, serializer):
+        customer, _ = Customer.objects.get_or_create(user=self.request.user)
+        serializer.save(customer=customer)
+
+
+class CouponViewSet(viewsets.ModelViewSet):
+    """
+    Recurso de Membro 2: Cupões de Desconto
+    - Gestão completa (CRUD) restrita aos gestores (IsGestor);
+    - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+    """
+
+    permission_classes = [IsGestor]
+    serializer_class = CouponSerializer
+    filterset_class = CouponFilter
+    search_fields = ["code"]
+    ordering_fields = ["created_at", "discount_percent", "valid_to"]
+    ordering = ["-created_at"]
+    queryset = Coupon.objects.all()
+
+    @extend_schema(
+        request=CouponValidateSerializer,
+        responses={
+            200: OpenApiResponse(description="Coupon is valid"),
+            400: OpenApiResponse(description="Invalid or expired coupon"),
+        },
+    )
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    def validate(self, request):
+        serializer = CouponValidateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        coupon = validate_coupon_code(serializer.validated_data["code"])
+        return Response(
+            {
+                "valid": True,
+                "code": coupon.code,
+                "discount_percent": coupon.discount_percent,
+                "valid_until": coupon.valid_to,
+            }
+        )

@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Category(models.Model):
@@ -175,3 +176,99 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"Payment #{self.pk} for Order #{self.order_id} ({self.amount})"
+
+
+class Review(models.Model):
+    """
+    Recurso de Membro: Avaliações de Produtos
+    Permite aos clientes que compraram um produto avaliá-lo (1 a 5 estrelas) e comentar.
+    """
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    rating = models.PositiveSmallIntegerField(default=5)
+    title = models.CharField(max_length=150, blank=True)
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "customer"],
+                name="shop_review_product_customer_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1) & models.Q(rating__lte=5),
+                name="shop_review_rating_range_1_5",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["product", "rating"],
+                name="shop_review_prod_rating_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Review {self.rating}* on {self.product.name} by {self.customer.user.username}"
+
+
+class Coupon(models.Model):
+    """
+    Recurso de Membro: Cupões de Desconto
+    Permite à gestão criar cupões de desconto em percentagem
+    com janela de validade e limite de utilizações.
+    """
+
+    code = models.CharField(max_length=50, unique=True)
+    discount_percent = models.PositiveIntegerField()
+    valid_from = models.DateTimeField()
+    valid_to = models.DateTimeField()
+    max_uses = models.PositiveIntegerField(default=100)
+    times_used = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(discount_percent__gte=1) & models.Q(discount_percent__lte=100),
+                name="shop_coupon_discount_range_1_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(times_used__lte=models.F("max_uses")),
+                name="shop_coupon_times_used_lte_max",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(valid_to__gt=models.F("valid_from")),
+                name="shop_coupon_valid_to_gt_from",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["code", "is_active"],
+                name="shop_coupon_code_active_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Coupon {self.code} (-{self.discount_percent}%)"
+
+    def is_valid(self):
+        now = timezone.now()
+        return (
+            self.is_active
+            and self.valid_from <= now <= self.valid_to
+            and self.times_used < self.max_uses
+        )

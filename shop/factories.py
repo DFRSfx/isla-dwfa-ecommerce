@@ -1,11 +1,14 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import factory
+from django.utils import timezone
 
 from accounts.factories import UserFactory
 
 from .models import (
     Category,
+    Coupon,
     Customer,
     Order,
     OrderItem,
@@ -13,6 +16,7 @@ from .models import (
     Payment,
     PaymentStatus,
     Product,
+    Review,
 )
 
 
@@ -82,3 +86,28 @@ class PaymentFactory(factory.django.DjangoModelFactory):
     provider = "stripe"
     transaction_id = factory.Sequence(lambda n: f"txn_{n}")
     metadata = factory.LazyFunction(dict)
+
+
+class ReviewFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Review
+
+    product = factory.SubFactory(ProductFactory)
+    customer = factory.SubFactory(CustomerFactory)
+    rating = 5
+    title = factory.Sequence(lambda n: f"Review title {n}")
+    comment = factory.Faker("paragraph")
+
+
+class CouponFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Coupon
+        django_get_or_create = ("code",)
+
+    code = factory.Sequence(lambda n: f"COUPON{n:03d}")
+    discount_percent = 15
+    valid_from = factory.LazyFunction(timezone.now)
+    valid_to = factory.LazyFunction(lambda: timezone.now() + timedelta(days=30))
+    max_uses = 100
+    times_used = 0
+    is_active = True

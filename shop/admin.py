@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Customer, Order, OrderItem, Payment, Product
+from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
 
 
 @admin.register(Category)
@@ -54,3 +54,26 @@ class PaymentAdmin(admin.ModelAdmin):
     list_filter = ("status", "provider")
     search_fields = ("order__id", "transaction_id")
     list_select_related = ("order",)
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display = ("id", "product", "customer", "rating", "created_at")
+    list_filter = ("rating", "created_at")
+    search_fields = ("product__name", "customer__user__username", "title", "comment")
+    list_select_related = ("product", "customer__user")
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = (
+        "code",
+        "discount_percent",
+        "is_active",
+        "valid_from",
+        "valid_to",
+        "times_used",
+        "max_uses",
+    )
+    list_filter = ("is_active", "valid_from", "valid_to")
+    search_fields = ("code",)

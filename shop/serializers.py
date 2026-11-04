@@ -2,10 +2,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.db import transaction
+from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import Category, Customer, Order, OrderItem, Payment, Product
+from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
+from .services import customer_has_purchased_product
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -215,3 +217,119 @@ class PaymentSerializer(serializers.ModelSerializer):
         if value < Decimal("0.00"):
             raise serializers.ValidationError("Amount cannot be negative.")
         return value
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    customer_username = serializers.CharField(source="customer.user.username", read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta:
+        model = Review
+        fields = [
+            "id",
+            "product",
+            "product_name",
+            "customer",
+            "customer_username",
+            "rating",
+            "title",
+            "comment",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "customer",
+            "customer_username",
+            "product_name",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_rating(self, value):
+        if not (1 <= value <= 5):
+            raise serializers.ValidationError("Rating must be between 1 and 5.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        product = attrs.get("product")
+
+        # Validação na criação de nova avaliação
+        if (
+            self.instance is None
+            and request
+            and hasattr(request, "user")
+            and request.user.is_authenticated
+        ):
+            customer = Customer.objects.filter(user=request.user).first()
+            if not customer:
+                raise serializers.ValidationError(
+                    "A customer profile is required to review products."
+                )
+
+            # Regra de negócio: só pode avaliar se comprou o produto
+            if not customer_has_purchased_product(customer, product):
+                raise serializers.ValidationError(
+                    {
+                        "product": (
+                            "You can only review products that you have purchased "
+                            "in a completed order."
+                        )
+                    }
+                )
+
+            # Regra de negócio: uma única avaliação por produto e cliente
+            if Review.objects.filter(customer=customer, product=product).exists():
+                raise serializers.ValidationError(
+                    {"product": "You have already reviewed this product."}
+                )
+
+        return attrs
+
+
+class CouponSerializer(serializers.ModelSerializer):
+    is_valid = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Coupon
+        fields = [
+            "id",
+            "code",
+            "discount_percent",
+            "valid_from",
+            "valid_to",
+            "max_uses",
+            "times_used",
+            "is_active",
+            "is_valid",
+            "created_at",
+        ]
+        read_only_fields = ["id", "times_used", "is_valid", "created_at"]
+
+    def get_is_valid(self, obj) -> bool:
+        return obj.is_valid()
+
+    def validate_code(self, value):
+        normalized = value.strip().upper()
+        if not normalized:
+            raise serializers.ValidationError("Coupon code cannot be empty.")
+        return normalized
+
+    def validate_discount_percent(self, value):
+        if not (1 <= value <= 100):
+            raise serializers.ValidationError("Discount percentage must be between 1 and 100.")
+        return value
+
+    def validate(self, attrs):
+        valid_from = attrs.get("valid_from") or (
+            self.instance.valid_from if self.instance else timezone.now()
+        )
+        valid_to = attrs.get("valid_to") or (self.instance.valid_to if self.instance else None)
+        if valid_from and valid_to and valid_to <= valid_from:
+            raise serializers.ValidationError({"valid_to": "valid_to must be after valid_from."})
+        return attrs
+
+
+class CouponValidateSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=50)

@@ -1,8 +1,19 @@
 from django.db import transaction
 from django.db.models import Count
+from django.utils import timezone
 from rest_framework import exceptions, status
 
-from .models import Category, Order, OrderItem, OrderStatus, Payment, PaymentStatus, Product
+from .models import (
+    Category,
+    Coupon,
+    Customer,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    PaymentStatus,
+    Product,
+)
 
 
 class OrderConflictError(exceptions.APIException):
@@ -119,3 +130,40 @@ def delete_order(order: Order) -> None:
             product.save(update_fields=["stock"])
 
         order.delete()
+
+
+def customer_has_purchased_product(customer: Customer, product: Product) -> bool:
+    """Verifica se o cliente comprou e pagou pelo produto em encomendas anteriores."""
+    return OrderItem.objects.filter(
+        order__customer=customer,
+        order__status__in=[OrderStatus.PAID, OrderStatus.SHIPPED],
+        product=product,
+    ).exists()
+
+
+def validate_coupon_code(code: str) -> Coupon:
+    """
+    Valida um cupão de desconto por código:
+    - Existência;
+    - Ativo;
+    - Janela de validade temporal (valid_from <= now <= valid_to);
+    - Limite de utilizações (times_used < max_uses).
+    """
+    if not code:
+        raise exceptions.ValidationError({"code": "Coupon code is required."})
+
+    coupon = Coupon.objects.filter(code__iexact=code.strip()).first()
+    if not coupon:
+        raise exceptions.ValidationError({"code": "Coupon not found."})
+
+    now = timezone.now()
+    if not coupon.is_active:
+        raise exceptions.ValidationError({"code": "Coupon is inactive."})
+    if coupon.valid_from > now:
+        raise exceptions.ValidationError({"code": "Coupon is not yet active."})
+    if coupon.valid_to < now:
+        raise exceptions.ValidationError({"code": "Coupon has expired."})
+    if coupon.times_used >= coupon.max_uses:
+        raise exceptions.ValidationError({"code": "Coupon usage limit has been reached."})
+
+    return coupon

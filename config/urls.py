@@ -8,11 +8,13 @@ from accounts.views import MeView, ThrottledTokenObtainPairView
 from core.views import health
 from shop.views import (
     CategoryViewSet,
+    CouponViewSet,
     CustomerViewSet,
     OrderItemViewSet,
     OrderViewSet,
     PaymentViewSet,
     ProductViewSet,
+    ReviewViewSet,
 )
 
 router = DefaultRouter()
@@ -22,6 +24,8 @@ router.register("customers", CustomerViewSet, basename="customer")
 router.register("orders", OrderViewSet, basename="order")
 router.register("order-items", OrderItemViewSet, basename="orderitem")
 router.register("payments", PaymentViewSet, basename="payment")
+router.register("reviews", ReviewViewSet, basename="review")
+router.register("coupons", CouponViewSet, basename="coupon")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
