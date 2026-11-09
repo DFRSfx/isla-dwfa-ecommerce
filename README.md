@@ -11,8 +11,8 @@ Docente: David Vaz ([@davidmgvaz](https://github.com/davidmgvaz))
 
 | Nome | Número de Aluno | Utilizador GitHub | Recurso Atribuído (Ponto 9) |
 |---|:---:|:---:|:---:|
-| **Dinis Soares Paiva** | — | [`dinispaiva`](https://github.com/dinispaiva) / [`DFRSfx`](https://github.com/DFRSfx) | `Review` (Avaliações de Produtos) |
-| **Dário Soares** | — | [`dariosoares`](https://github.com/dariosoares) | `Coupon` (Cupões de Desconto) |
+| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações de Produtos) |
+| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões de Desconto) |
 
 ---
 
