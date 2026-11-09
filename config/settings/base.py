@@ -47,6 +47,7 @@ MIDDLEWARE = [
     # CORS first: it must answer preflights before any other middleware
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -153,3 +154,17 @@ SIMPLE_JWT = {
 # Only the SPA origin (Vite in Aula 05); never CORS_ALLOW_ALL_ORIGINS outside dev
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
 CORS_URLS_REGEX = r"^/api/.*$"
+
+# Content Security Policy (CSP - Ficha 03 Opcional)
+CONTENT_SECURITY_POLICY = env(
+    "CONTENT_SECURITY_POLICY",
+    default=(
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "img-src 'self' data: https:; "
+        "font-src 'self' data: https://cdn.jsdelivr.net; "
+        "object-src 'none'; "
+        "frame-ancestors 'none';"
+    ),
+)

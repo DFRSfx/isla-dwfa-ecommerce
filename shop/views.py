@@ -8,6 +8,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from core.services import log_audit
+
 from .filters import CouponFilter, OrderFilter, ProductFilter, ReviewFilter
 from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
 from .permissions import (
@@ -204,7 +206,24 @@ class ReviewViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         customer, _ = Customer.objects.get_or_create(user=self.request.user)
-        serializer.save(customer=customer)
+        instance = serializer.save(customer=customer)
+        log_audit(
+            action="review.created",
+            resource_type="Review",
+            resource_id=instance.pk,
+            user=self.request.user,
+            details={"product_id": instance.product_id, "rating": instance.rating},
+        )
+
+    def perform_destroy(self, instance):
+        instance_id = instance.pk
+        instance.delete()
+        log_audit(
+            action="review.deleted",
+            resource_type="Review",
+            resource_id=instance_id,
+            user=self.request.user,
+        )
 
 
 class CouponViewSet(viewsets.ModelViewSet):
@@ -234,6 +253,13 @@ class CouponViewSet(viewsets.ModelViewSet):
         serializer = CouponValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         coupon = validate_coupon_code(serializer.validated_data["code"])
+        log_audit(
+            action="coupon.validated",
+            resource_type="Coupon",
+            resource_id=coupon.code,
+            user=request.user,
+            details={"discount_percent": coupon.discount_percent},
+        )
         return Response(
             {
                 "valid": True,
