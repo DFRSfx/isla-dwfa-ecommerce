@@ -75,8 +75,8 @@ frontend/
 │   │   ├── client.ts        # Cliente openapi-fetch com middleware Bearer e refresh
 │   │   └── schema.d.ts      # Tipos TypeScript gerados do schema.yaml OpenAPI
 │   ├── assets/              # Folhas de estilo globais
-│   ├── components/          # Componentes Vue reutilizáveis (ProductCard, OrderStatusBadge)
-│   ├── composables/         # useFetch<T> com 3 estados e reatividade por watchEffect
+│   ├── components/          # Componentes Vue (ProductCard, OrderStatusBadge, CategoryFilter)
+│   ├── composables/         # useFetch<T> e useDebounce<T> (pesquisa reativa sem .lazy)
 │   ├── router/              # Definição de rotas e beforeEach guard de autenticação
 │   ├── stores/              # auth.ts (store Pinia com login, refresh e logout)
 │   ├── tests/               # Testes unitários com Vitest
