@@ -5,7 +5,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts.views import MeView, ThrottledTokenObtainPairView
-from core.views import health
+from core.views import AuditLogViewSet, health
 from shop.views import (
     CategoryViewSet,
     CouponViewSet,
@@ -26,6 +26,7 @@ router.register("order-items", OrderItemViewSet, basename="orderitem")
 router.register("payments", PaymentViewSet, basename="payment")
 router.register("reviews", ReviewViewSet, basename="review")
 router.register("coupons", CouponViewSet, basename="coupon")
+router.register("audit-logs", AuditLogViewSet, basename="audit-log")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

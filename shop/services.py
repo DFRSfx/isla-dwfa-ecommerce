@@ -3,6 +3,8 @@ from django.db.models import Count
 from django.utils import timezone
 from rest_framework import exceptions, status
 
+from core.services import log_audit
+
 from .models import (
     Category,
     Coupon,
@@ -29,8 +31,8 @@ def categories_with_counts():
 
 @transaction.atomic
 def create_order_with_items(customer, shipping_address, items_data):
-    """
-    Creates an order with order items atomically.
+    """Creates an order with order items atomically.
+
     If an item quantity exceeds product stock or causes an error,
     the transaction is rolled back and nothing is persisted.
     """
@@ -62,8 +64,8 @@ def create_order_with_items(customer, shipping_address, items_data):
 
 
 def pay_order(order: Order) -> Order:
-    """
-    Transitions order to PAID status and records a Payment.
+    """Transitions order to PAID status and records a Payment.
+
     Raises OrderConflictError if order is not PENDING.
 
     The order row is locked (select_for_update) so two concurrent requests
@@ -97,12 +99,19 @@ def pay_order(order: Order) -> Order:
         payment.metadata = {**payment.metadata, "paid_via_action": True}
         payment.save()
 
+        log_audit(
+            action="order.paid",
+            resource_type="Order",
+            resource_id=order.pk,
+            user=order.customer.user,
+            details={"total": str(total), "provider": payment.provider},
+        )
+
     return order
 
 
 def delete_order(order: Order) -> None:
-    """
-    Deletes a PENDING order, returning its items' quantities to stock and removing
+    """Deletes a PENDING order, returning its items' quantities to stock and removing
     its pending Payment (e.g. created by the seed). Payment.order is PROTECT, so
     without this a seeded order raised ProtectedError (500).
     Raises OrderConflictError (409) for any other status: paid/shipped orders are
@@ -124,12 +133,24 @@ def delete_order(order: Order) -> None:
                 )
             payment.delete()
 
+        item_count = 0
         for item in order.items.all():
             product = Product.objects.select_for_update().get(pk=item.product_id)
             product.stock += item.quantity
             product.save(update_fields=["stock"])
+            item_count += 1
 
+        order_id = order.pk
+        user = order.customer.user
         order.delete()
+
+        log_audit(
+            action="order.deleted",
+            resource_type="Order",
+            resource_id=order_id,
+            user=user,
+            details={"restored_items": item_count},
+        )
 
 
 def customer_has_purchased_product(customer: Customer, product: Product) -> bool:
@@ -142,8 +163,7 @@ def customer_has_purchased_product(customer: Customer, product: Product) -> bool
 
 
 def validate_coupon_code(code: str) -> Coupon:
-    """
-    Valida um cupão de desconto por código:
+    """Valida um cupão de desconto por código:
     - Existência;
     - Ativo;
     - Janela de validade temporal (valid_from <= now <= valid_to);
@@ -164,6 +184,8 @@ def validate_coupon_code(code: str) -> Coupon:
     if coupon.valid_to < now:
         raise exceptions.ValidationError({"code": "Coupon has expired."})
     if coupon.times_used >= coupon.max_uses:
-        raise exceptions.ValidationError({"code": "Coupon usage limit has been reached."})
+        raise exceptions.ValidationError(
+            {"code": "Coupon usage limit has been reached for this coupon."}
+        )
 
     return coupon
