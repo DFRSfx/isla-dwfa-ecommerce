@@ -45,6 +45,29 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.NOTICE("Seeding shop domain data..."))
 
+        def sync_sequences():
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    for table in [
+                        "shop_category",
+                        "shop_product",
+                        "shop_customer",
+                        "shop_order",
+                        "shop_orderitem",
+                        "shop_payment",
+                        "shop_review",
+                        "shop_coupon",
+                    ]:
+                        try:
+                            cursor.execute(
+                                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                                f"COALESCE((SELECT MAX(id) FROM {table}), 1));"
+                            )
+                        except Exception:
+                            pass
+
+        sync_sequences()
+
         # 0. Gestor (Role: gestores group)
         gestores_group, _ = Group.objects.get_or_create(name="gestores")
         gestor_user, created = User.objects.get_or_create(
@@ -126,13 +149,21 @@ class Command(BaseCommand):
         for i in range(1, num_orders + 1):
             customer = customers[(i - 1) % len(customers)]
             status = order_statuses[(i - 1) % len(order_statuses)]
-            order, _ = Order.objects.get_or_create(
-                customer=customer,
-                shipping_address=f"Address for order #{i}",
-                defaults={
-                    "status": status,
-                },
+            order = (
+                Order.objects.filter(shipping_address=f"Address for order #{i}").first()
+                or Order.objects.filter(id=i).first()
             )
+            if not order:
+                order = Order.objects.create(
+                    customer=customer,
+                    status=status,
+                    shipping_address=f"Address for order #{i}",
+                )
+            else:
+                order.customer = customer
+                order.status = status
+                order.shipping_address = f"Address for order #{i}"
+                order.save(update_fields=["customer", "status", "shipping_address"])
             created_orders.append(order)
 
             # Order items: deterministic selection of 2 products
@@ -243,13 +274,8 @@ class Command(BaseCommand):
                 defaults=c_data,
             )
 
-        # Synchronize PostgreSQL auto-increment sequence to prevent primary key collision
-        if connection.vendor == "postgresql":
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT setval(pg_get_serial_sequence('shop_order', 'id'), "
-                    "COALESCE(MAX(id), 1)) FROM shop_order;"
-                )
+        # Synchronize PostgreSQL auto-increment sequences at the end
+        sync_sequences()
 
         self.stdout.write(
             self.style.SUCCESS(
