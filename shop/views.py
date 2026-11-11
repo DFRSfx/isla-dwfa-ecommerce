@@ -13,6 +13,7 @@ from core.services import log_audit
 from .filters import CouponFilter, OrderFilter, ProductFilter, ReviewFilter
 from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
 from .permissions import (
+    IsCouponManagerOrEligibleCustomer,
     IsGestor,
     IsGestorOrReadOnly,
     IsOwnerOrGestor,
@@ -230,10 +231,11 @@ class CouponViewSet(viewsets.ModelViewSet):
     """
     Recurso de Membro 2: Cupões de Desconto
     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-    - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+    - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+    - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
     """
 
-    permission_classes = [IsGestor]
+    permission_classes = [IsCouponManagerOrEligibleCustomer]
     serializer_class = CouponSerializer
     filterset_class = CouponFilter
     search_fields = ["code"]
@@ -252,7 +254,8 @@ class CouponViewSet(viewsets.ModelViewSet):
     def validate(self, request):
         serializer = CouponValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        coupon = validate_coupon_code(serializer.validated_data["code"])
+        customer = getattr(request.user, "customer_profile", None)
+        coupon = validate_coupon_code(serializer.validated_data["code"], customer=customer)
         log_audit(
             action="coupon.validated",
             resource_type="Coupon",

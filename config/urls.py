@@ -4,7 +4,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.views import MeView, ThrottledTokenObtainPairView
+from accounts.views import LogoutView, MeView, ThrottledTokenObtainPairView
 from core.views import AuditLogViewSet, health
 from shop.views import (
     CategoryViewSet,
@@ -33,6 +33,7 @@ urlpatterns = [
     path("api/health/", health, name="health"),
     path("api/v1/auth/token/", ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("api/v1/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/me/", MeView.as_view(), name="me"),
     path("api/v1/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

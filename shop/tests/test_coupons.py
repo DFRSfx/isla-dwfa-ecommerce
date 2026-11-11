@@ -180,3 +180,99 @@ def test_coupon_validate_action_and_lifecycle():
     resp_exh = client.post("/api/v1/coupons/validate/", {"code": exhausted_coupon.code})
     assert resp_exh.status_code == 400
     assert "limit" in str(resp_exh.json())
+
+
+@pytest.mark.django_db
+def test_coupon_applied_to_order_and_consumed_on_payment():
+    """
+    Test 5 (Consumo Real de Cupão e Desconto em Encomenda):
+    - Cupão associado à encomenda via Order.coupon.
+    - Ao pagar a encomenda (POST /orders/{id}/pay/), o desconto é aplicado
+      no montante do Payment e times_used do Coupon é incrementado atomicamente.
+    """
+    from decimal import Decimal
+
+    from shop.factories import OrderFactory, OrderItemFactory, ProductFactory
+    from shop.models import Payment
+
+    now = timezone.now()
+    customer = CustomerFactory.create()
+    client = client_for(customer.user)
+
+    coupon = CouponFactory.create(
+        code="DESCONTO20",
+        discount_percent=20,
+        valid_from=now - timedelta(days=1),
+        valid_to=now + timedelta(days=10),
+        max_uses=10,
+        times_used=0,
+        is_active=True,
+    )
+
+    product = ProductFactory.create(price=Decimal("50.00"), stock=10)
+    order = OrderFactory.create(customer=customer, coupon=coupon)
+    OrderItemFactory.create(order=order, product=product, quantity=2, unit_price=product.price)
+    # Subtotal: 2 * 50 = 100.00. Com 20% desconto: 80.00
+
+    resp_pay = client.post(f"/api/v1/orders/{order.id}/pay/")
+    assert resp_pay.status_code == 200
+
+    order.refresh_from_db()
+    coupon.refresh_from_db()
+
+    # 1. times_used incrementado de 0 para 1
+    assert coupon.times_used == 1
+
+    # 2. Pagamento reflete o valor com desconto
+    payment = Payment.objects.get(order=order)
+    assert payment.amount == Decimal("80.00")
+    assert payment.metadata["discount"] == "20.00"
+    assert payment.metadata["coupon"] == "DESCONTO20"
+
+
+@pytest.mark.django_db
+def test_coupon_rule_once_per_customer_and_object_permission():
+    """
+    Test 6 (Regra Uma Vez Por Cliente e Permissão Por Objeto):
+    - Cliente não pode reutilizar o mesmo cupão numa segunda encomenda.
+    - Permissão por objeto: cliente pode ler detalhe do cupão válido (GET /coupons/{id}/),
+      mas não pode editar nem apagar (PATCH / DELETE -> 403).
+    """
+    now = timezone.now()
+    customer = CustomerFactory.create()
+    client = client_for(customer.user)
+
+    coupon = CouponFactory.create(
+        code="UNICO",
+        discount_percent=15,
+        valid_from=now - timedelta(days=1),
+        valid_to=now + timedelta(days=5),
+        max_uses=100,
+        times_used=0,
+        is_active=True,
+    )
+
+    # 1. Validação inicial bem sucedida
+    resp1 = client.post("/api/v1/coupons/validate/", {"code": "UNICO"})
+    assert resp1.status_code == 200
+
+    # 2. Cria encomenda associando o cupão
+    from shop.factories import OrderFactory
+
+    OrderFactory.create(customer=customer, coupon=coupon)
+
+    # 3. Segunda tentativa de validação falha com regra 'uma vez por cliente'
+    resp2 = client.post("/api/v1/coupons/validate/", {"code": "UNICO"})
+    assert resp2.status_code == 400
+    assert "já foi utilizado" in str(resp2.json())
+
+    # 4. Regra por objeto: cliente pode ler GET /coupons/{id}/
+    resp_get = client.get(f"/api/v1/coupons/{coupon.id}/")
+    assert resp_get.status_code == 200
+    assert resp_get.json()["code"] == "UNICO"
+
+    # 5. Cliente não pode editar nem apagar -> 403
+    assert (
+        client.patch(f"/api/v1/coupons/{coupon.id}/", {"discount_percent": 50}).status_code == 403
+    )
+    assert client.delete(f"/api/v1/coupons/{coupon.id}/").status_code == 403

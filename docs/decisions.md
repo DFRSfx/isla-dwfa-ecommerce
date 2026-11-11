@@ -106,3 +106,11 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **Tipos TypeScript gerados automaticamente a partir do OpenAPI (`openapi-typescript`)** — assegura fidelidade estrita ao contrato gerado pelo backend (`src/api/schema.d.ts`), capturando divergências de contrato em tempo de build (`vue-tsc --build`); alternativa rejeitada: tipos declarados manualmente, vulneráveis a desfasamento silencioso e erros de digitação.
 - **Filtro dinâmico de categorias (`CategoryFilter.vue`) e pesquisa com `useDebounce` (Parte 3 — Opcional)** — pesquisa em tempo real com debounce de 300ms atualiza o URL sem bloquear o utilizador com `v-model.lazy`, e o seletor consome `/api/v1/categories/` sincronizando `?category=` na query string; alternativa rejeitada: `v-model.lazy` com necessidade de blur/Enter para pesquisar e filtragem estática apenas no cliente sem persistência no URL.
 
+## Milestone 2 (M2) — Melhorias de Arquitetura e Domínio (Feedback M1)
+
+- **Erros formatados estritamente em RFC 9457 (`problem_details_exception_handler`)** — respostas de erro da API utilizam `application/problem+json` com campos padronizados (`type`, `title`, `status`, `detail`, `instance`, `invalid_params`), preservando retrocompatibilidade com validação por campo; alternativa rejeitada: formato não padronizado nativo do DRF.
+- **Endpoint dedicado de Logout com revogação e blacklist atómica (`POST /api/v1/auth/logout/`)** — invalida ativamente o refresh token no servidor através do `token_blacklist` do SimpleJWT, impedindo reutilização de sessão; alternativa rejeitada: logout apenas no cliente (deixar o token ativo até expirar).
+- **Sequências de ID no seed sem chaves primárias fixas e sincronização PostgreSQL** — encomendas geradas pelo `seed.py` deixam a sequência autoincrement de `Order` fluir naturalmente, prevenindo colisões de integridade em `POST /orders/`; alternativa rejeitada: IDs hardcoded (`id=i`).
+- **Ciclo de vida do Cupão com consumo real, regra de unicidade por cliente e regra por objeto** — cupão associado a `Order.coupon`, desconto refletido no pagamento, `times_used` incrementado atomicamente (`F("times_used") + 1`), validação "uma vez por cliente" e regra de autorização por objeto em `GET /coupons/{id}/`; alternativa rejeitada: cupão isolado sem consumo e sem aplicação financeira.
+
+

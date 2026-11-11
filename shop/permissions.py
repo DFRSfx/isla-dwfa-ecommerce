@@ -65,3 +65,33 @@ class IsReviewOwnerOrGestorOrReadOnly(BasePermission):
             and request.user.is_authenticated
             and (is_gestor(request.user) or obj.customer.user_id == request.user.id)
         )
+
+
+class IsCouponManagerOrEligibleCustomer(BasePermission):
+    """
+    Regra por objeto no Coupon:
+    - Gestores têm controlo total (CRUD).
+    - Clientes autenticados podem consultar cupões que já utilizaram nas suas encomendas
+      ou validar e consultar cupões elegíveis.
+    """
+
+    def has_permission(self, request, view):
+        if is_gestor(request.user):
+            return True
+        if (
+            request.method in SAFE_METHODS
+            and bool(request.user and request.user.is_authenticated)
+            and getattr(view, "action", None) == "retrieve"
+        ):
+            return True
+        return False
+
+    def has_object_permission(self, request, view, obj):
+        if is_gestor(request.user):
+            return True
+        if request.method in SAFE_METHODS and bool(request.user and request.user.is_authenticated):
+            customer = getattr(request.user, "customer_profile", None)
+            if customer and obj.orders.filter(customer=customer).exists():
+                return True
+            return obj.is_valid()
+        return False
