@@ -25,12 +25,15 @@ async function handleLogout() {
         </h1>
         <nav class="nav-links">
           <RouterLink :to="{ name: 'products' }">Loja</RouterLink>
+          <a href="/runway.html" target="_blank" rel="noopener" class="nav-extra">Runway 3D ↗</a>
+          <a href="/clothing-rail.html" target="_blank" rel="noopener" class="nav-extra">Calha 3D ↗</a>
           <template v-if="auth.isLoggedIn">
             <RouterLink :to="{ name: 'orders' }">As Minhas Encomendas</RouterLink>
             <span class="user-greeting">Olá, {{ auth.user?.username }}</span>
             <button class="btn-logout" @click="handleLogout">Sair</button>
           </template>
           <template v-else>
+            <RouterLink :to="{ name: 'orders' }">Encomendas</RouterLink>
             <RouterLink :to="{ name: 'login' }">Entrar</RouterLink>
           </template>
         </nav>
@@ -81,6 +84,19 @@ async function handleLogout() {
 .nav-links a.router-link-active {
   color: #2563eb;
   font-weight: 600;
+}
+.nav-extra {
+  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  color: #334155;
+  transition: all 0.15s ease;
+}
+.nav-extra:hover {
+  background: #e2e8f0;
+  color: #0f172a;
 }
 .user-greeting {
   font-size: 0.9rem;
