@@ -71,6 +71,9 @@ async function pay(orderId: number) {
           <div class="order-body">
             <p><strong>Morada de Envio:</strong> {{ order.shipping_address }}</p>
             <p v-if="order.total"><strong>Total:</strong> {{ order.total }} €</p>
+            <p v-if="order.coupon_code" class="order-coupon">
+              🏷️ Cupão aplicado: <strong>{{ order.coupon_code }}</strong> (-{{ order.discount_percent }}%)
+            </p>
 
             <ul v-if="order.items && order.items.length" class="items-list">
               <li v-for="item in order.items" :key="item.id">
@@ -143,6 +146,15 @@ async function pay(orderId: number) {
 .date {
   color: #64748b;
   font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+.order-coupon {
+  color: #15803d !important;
+  font-weight: 500;
+  background-color: #f0fdf4;
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
   margin-top: 0.25rem;
 }
 .order-actions {

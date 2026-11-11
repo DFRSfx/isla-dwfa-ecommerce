@@ -269,6 +269,7 @@ class CouponViewSet(viewsets.ModelViewSet):
         return Response(
             {
                 "valid": True,
+                "id": coupon.id,
                 "code": coupon.code,
                 "discount_percent": coupon.discount_percent,
                 "valid_until": coupon.valid_to,

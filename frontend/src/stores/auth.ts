@@ -49,7 +49,15 @@ export const useAuth = defineStore('auth', () => {
     user.value = await get<Me>('/api/v1/me/')
   }
 
-  function logout(): void {
+  async function logout(): Promise<void> {
+    const currentRefresh = refresh.value
+    if (currentRefresh) {
+      try {
+        await post('/api/v1/auth/logout/', { refresh: currentRefresh })
+      } catch {
+        // ignore network/auth errors during logout so local session always clears
+      }
+    }
     access.value = null
     refresh.value = null
     user.value = null

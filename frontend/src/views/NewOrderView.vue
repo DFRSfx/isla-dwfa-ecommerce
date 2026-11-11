@@ -14,11 +14,22 @@ interface OrderLine {
   quantity: number
 }
 
+interface ValidatedCoupon {
+  id?: number
+  code: string
+  discount_percent: number
+}
+
 const shippingAddress = ref('')
 const lines = ref<OrderLine[]>([{ product: 0, quantity: 1 }])
 const fieldErrors = ref<Record<string, string>>({})
 const generalError = ref<string | null>(null)
 const submitting = ref(false)
+
+const couponCode = ref('')
+const couponValidating = ref(false)
+const appliedCoupon = ref<ValidatedCoupon | null>(null)
+const couponError = ref<string | null>(null)
 
 onMounted(async () => {
   try {
@@ -47,14 +58,61 @@ function removeLine(idx: number) {
   lines.value.splice(idx, 1)
 }
 
+async function applyCoupon() {
+  couponError.value = null
+  if (!couponCode.value.trim()) return
+
+  couponValidating.value = true
+  try {
+    const res = await post<{
+      valid: boolean
+      id?: number
+      code: string
+      discount_percent: number
+    }>('/api/v1/coupons/validate/', {
+      code: couponCode.value.trim(),
+    })
+    appliedCoupon.value = {
+      id: res.id,
+      code: res.code,
+      discount_percent: res.discount_percent,
+    }
+  } catch (e) {
+    if (e instanceof ApiError && e.problem && typeof e.problem === 'object') {
+      const p = e.problem as Record<string, unknown>
+      couponError.value = String(p.code || p.detail || 'Cupão inválido.')
+    } else if (e instanceof Error) {
+      couponError.value = e.message
+    } else {
+      couponError.value = 'Erro ao validar cupão.'
+    }
+    appliedCoupon.value = null
+  } finally {
+    couponValidating.value = false
+  }
+}
+
+function removeCoupon() {
+  appliedCoupon.value = null
+  couponCode.value = ''
+  couponError.value = null
+}
+
+const estimatedSubtotal = computed(() => {
+  return lines.value.reduce((sum, line) => {
+    const prod = availableProducts.value.find((p) => p.id === line.product)
+    const price = prod ? Number(prod.price) : 0
+    return sum + price * line.quantity
+  }, 0)
+})
+
+const estimatedDiscount = computed(() => {
+  if (!appliedCoupon.value) return 0
+  return (estimatedSubtotal.value * appliedCoupon.value.discount_percent) / 100
+})
+
 const estimatedTotal = computed(() => {
-  return lines.value
-    .reduce((sum, line) => {
-      const prod = availableProducts.value.find((p) => p.id === line.product)
-      const price = prod ? Number(prod.price) : 0
-      return sum + price * line.quantity
-    }, 0)
-    .toFixed(2)
+  return Math.max(0, estimatedSubtotal.value - estimatedDiscount.value).toFixed(2)
 })
 
 async function submitOrder() {
@@ -76,6 +134,7 @@ async function submitOrder() {
     await post('/api/v1/orders/', {
       shipping_address: shippingAddress.value,
       items: lines.value,
+      coupon: appliedCoupon.value?.id,
     })
     router.push({ name: 'orders' })
   } catch (e) {
@@ -94,6 +153,9 @@ async function submitOrder() {
               )
               .join('; ')
           : String(p.items)
+      }
+      if (p.coupon) {
+        couponError.value = Array.isArray(p.coupon) ? String(p.coupon[0]) : String(p.coupon)
       }
       generalError.value =
         (p.detail as string) ||
@@ -157,137 +219,300 @@ async function submitOrder() {
             type="button"
             class="btn-remove"
             :disabled="lines.length <= 1"
+            title="Remover linha"
             @click="removeLine(idx)"
+          >
+            ✕
+          </button>
+        </div>
+
+        <button type="button" class="btn-add" @click="addLine">
+          + Adicionar Artigo
+        </button>
+      </div>
+
+      <div class="coupon-section">
+        <h3>Cupão de Desconto (Opcional)</h3>
+        <div class="coupon-row">
+          <input
+            v-model="couponCode"
+            type="text"
+            placeholder="Código do cupão (ex: NATAL2026)"
+            :disabled="!!appliedCoupon || couponValidating"
+            class="coupon-input"
+          />
+          <button
+            v-if="!appliedCoupon"
+            type="button"
+            class="btn-coupon"
+            :disabled="!couponCode.trim() || couponValidating"
+            @click="applyCoupon"
+          >
+            {{ couponValidating ? 'A validar...' : 'Aplicar Cupão' }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn-coupon remove"
+            @click="removeCoupon"
           >
             Remover
           </button>
         </div>
-
-        <button type="button" class="btn-add" @click="addLine">+ Adicionar Linha</button>
+        <div v-if="appliedCoupon" class="coupon-success">
+          ✓ Cupão <strong>{{ appliedCoupon.code }}</strong> aplicado (-{{ appliedCoupon.discount_percent }}%)
+        </div>
+        <div v-if="couponError" class="field-error">
+          {{ couponError }}
+        </div>
       </div>
 
-      <div class="summary">
-        <p>
-          Total Estimado: <strong>{{ estimatedTotal }} €</strong>
-        </p>
-        <small>(O total final e vinculativo é calculado pelo servidor)</small>
+      <div class="total-box">
+        <div class="summary-line">
+          <span>Subtotal estimado:</span>
+          <span>{{ estimatedSubtotal.toFixed(2) }} €</span>
+        </div>
+        <div v-if="appliedCoupon" class="summary-line discount">
+          <span>Desconto ({{ appliedCoupon.discount_percent }}%):</span>
+          <span>- {{ estimatedDiscount.toFixed(2) }} €</span>
+        </div>
+        <div class="summary-line total">
+          <span>Total Estimado:</span>
+          <strong>{{ estimatedTotal }} €</strong>
+        </div>
+        <small class="disclaimer">
+          * O valor definitivo é calculado de forma vinculativa pelo servidor.
+        </small>
       </div>
 
-      <button type="submit" :disabled="submitting" class="btn-submit">
-        {{ submitting ? 'A criar encomenda...' : 'Confirmar Encomenda' }}
-      </button>
+      <div class="form-actions">
+        <button type="submit" class="btn-submit" :disabled="submitting">
+          {{ submitting ? 'A criar encomenda...' : 'Submeter Encomenda' }}
+        </button>
+      </div>
     </form>
   </div>
 </template>
 
 <style scoped>
 .new-order-view {
-  max-width: 750px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 2rem 1.5rem;
 }
 .back-link {
   display: inline-block;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  color: #64748b;
+  font-weight: 500;
+}
+.back-link:hover {
   color: #2563eb;
-  text-decoration: none;
+}
+h2 {
+  font-size: 1.75rem;
+  color: #0f172a;
+  margin-bottom: 1.5rem;
 }
 .order-form {
   background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
   padding: 2rem;
-}
-.field {
-  margin-bottom: 1.5rem;
-}
-label {
-  display: block;
-  font-weight: 500;
-  margin-bottom: 0.35rem;
-  color: #334155;
-}
-input[type='text'],
-select,
-input[type='number'] {
-  width: 100%;
-  padding: 0.6rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  box-sizing: border-box;
-}
-.field-error {
-  color: #ef4444;
-  font-size: 0.85rem;
-  margin-top: 0.25rem;
-  display: block;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 .banner.error {
-  background: #fee2e2;
+  background-color: #fef2f2;
   color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 6px;
+  border: 1px solid #fecaca;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
   margin-bottom: 1.5rem;
 }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+.field label {
+  font-weight: 600;
+  color: #334155;
+}
+.field input {
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.field input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.field-error {
+  color: #dc2626;
+  font-size: 0.875rem;
+  margin-top: 0.35rem;
+}
 .items-section {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #f1f5f9;
   padding-top: 1.5rem;
-  margin-top: 1.5rem;
+  margin-bottom: 2rem;
+}
+.items-section h3,
+.coupon-section h3 {
+  font-size: 1.15rem;
+  color: #1e293b;
+  margin-bottom: 1rem;
 }
 .line-row {
   display: flex;
-  gap: 1rem;
   align-items: flex-end;
+  gap: 1rem;
   margin-bottom: 1rem;
 }
 .line-product {
-  flex: 3;
-}
-.line-quantity {
   flex: 1;
 }
-.btn-remove {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
-  cursor: pointer;
+.line-product label,
+.line-quantity label {
+  display: block;
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-bottom: 0.35rem;
 }
-.btn-remove:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.line-product select,
+.line-quantity input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: white;
+  font-size: 0.95rem;
+}
+.line-quantity {
+  width: 100px;
+}
+.btn-remove {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 8px;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.btn-remove:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fca5a5;
 }
 .btn-add {
-  background: #f1f5f9;
+  margin-top: 0.5rem;
+  padding: 0.55rem 1rem;
   border: 1px dashed #94a3b8;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
+  background: transparent;
+  color: #2563eb;
+  border-radius: 8px;
   cursor: pointer;
+  font-weight: 500;
+}
+.btn-add:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+.coupon-section {
+  border-top: 1px solid #f1f5f9;
+  padding-top: 1.5rem;
+  margin-bottom: 2rem;
+}
+.coupon-row {
+  display: flex;
+  gap: 0.75rem;
+}
+.coupon-input {
+  flex: 1;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+.btn-coupon {
+  padding: 0.65rem 1.25rem;
+  background-color: #1e293b;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-coupon:hover:not(:disabled) {
+  background-color: #0f172a;
+}
+.btn-coupon.remove {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+.btn-coupon.remove:hover {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+.coupon-success {
+  margin-top: 0.5rem;
+  color: #166534;
+  background-color: #dcfce7;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  display: inline-block;
+}
+.total-box {
+  background: #f8fafc;
+  padding: 1.25rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 2rem;
+}
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  color: #475569;
+}
+.summary-line.discount {
+  color: #16a34a;
+  font-weight: 500;
+}
+.summary-line.total {
+  font-size: 1.25rem;
+  color: #0f172a;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.5rem;
   margin-top: 0.5rem;
 }
-.summary {
-  margin-top: 2rem;
-  padding: 1rem;
-  background: #f8fafc;
-  border-radius: 6px;
-  text-align: right;
-}
-.summary p {
-  font-size: 1.25rem;
-  margin: 0;
+.disclaimer {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  display: block;
+  margin-top: 0.25rem;
 }
 .btn-submit {
   width: 100%;
-  margin-top: 1.5rem;
-  background: #10b981;
+  padding: 0.9rem;
+  background: #2563eb;
   color: white;
-  padding: 0.8rem;
   border: none;
-  border-radius: 6px;
-  font-size: 1rem;
+  border-radius: 8px;
+  font-size: 1.05rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.btn-submit:hover:not(:disabled) {
+  background: #1d4ed8;
 }
 .btn-submit:disabled {
   opacity: 0.6;

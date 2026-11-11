@@ -6,7 +6,10 @@ export type Product = components['schemas']['Product'] & {
   attributes?: Record<string, unknown>
 }
 export type Category = components['schemas']['Category']
-export type Order = components['schemas']['Order']
+export type Order = components['schemas']['Order'] & {
+  coupon_code?: string
+  discount_percent?: number
+}
 export type OrderItem = components['schemas']['OrderItem']
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'cancelled'
 export type Payment = components['schemas']['Payment']
