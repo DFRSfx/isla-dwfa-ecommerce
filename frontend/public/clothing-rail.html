@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Clothing Rail Hero — 3D Interactive Runway</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #faf9f6;
+      color: #1a1a1a;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    header.site-header {
+      padding: 24px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+      background: #ffffff;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    nav a {
+      margin-left: 24px;
+      color: #666;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    nav a:hover { color: #000; }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 40px 20px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Rail Section Styles */
+    .clothing-rail-hero {
+      position: relative;
+      width: 100%;
+      user-select: none;
+      isolation: isolate;
+    }
+    .rail-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .rail-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.28em;
+      color: #737373;
+      margin-bottom: 8px;
+    }
+    .rail-heading {
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .rail-stage {
+      position: relative;
+      width: 100%;
+      touch-action: pan-y;
+      outline: none;
+      overflow: visible;
+    }
+    .rail-bar-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .rail-bar {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: linear-gradient(to bottom, #dedede 0%, #ffffff 18%, #cccccc 38%, #888888 62%, #444444 100%);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.18);
+    }
+    .rail-mount {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 28px;
+      border-radius: 3px;
+      background: linear-gradient(to right, #cfcfcf, #888888, #555555);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+    }
+    .rail-mount.left { left: 6px; }
+    .rail-mount.right { right: 6px; }
+
+    /* Garment Slot */
+    .garment-slot {
+      position: absolute;
+      left: 0;
+      border: none;
+      background: none;
+      cursor: pointer;
+      outline: none;
+      border-radius: 12px;
+      transform-origin: 50% 1.29%;
+    }
+    .garment-slot:focus-visible {
+      outline: 2px solid #000;
+      outline-offset: 4px;
+    }
+    .garment-swing {
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% 1.29%;
+    }
+    .garment-turn {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      transform-style: preserve-3d;
+      transform-origin: 50% 50%;
+    }
+    .garment-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+    }
+    .garment-face.back {
+      transform: rotateY(180deg);
+    }
+    .garment-side {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      transform-origin: 50% 50%;
+    }
+
+    /* Tag */
+    .garment-tag {
+      position: absolute;
+      left: 50%;
+      pointer-events: none;
+      transform-origin: top center;
+    }
+    .garment-tag-string {
+      display: block;
+      width: 1px;
+      height: 14px;
+      background: rgba(0,0,0,0.35);
+      margin-left: 3px;
+    }
+    .garment-tag-card {
+      display: block;
+      white-space: nowrap;
+      border-radius: 3px;
+      border: 1px solid rgba(0,0,0,0.1);
+      background: #ffffff;
+      padding: 4px 6px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #111;
+      transform: translateX(-50%);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    /* Caption & Controls */
+    .rail-caption-wrap {
+      text-align: center;
+      margin-top: 24px;
+      min-height: 52px;
+    }
+    .rail-caption-name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .rail-caption-desc {
+      font-size: 13px;
+      color: #666;
+      max-width: 44ch;
+      margin: 4px auto 0;
+    }
+
+    /* Modal Detail View */
+    .rail-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .rail-modal.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .rail-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+    }
+    .rail-modal-close {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 10;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #666;
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+    .rail-modal-close:hover { color: #000; }
+    .rail-modal-content {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      align-items: center;
+      gap: 48px;
+      max-width: 1000px;
+      width: 100%;
+      z-index: 1;
+    }
+    .rail-modal-figure {
+      position: relative;
+      aspect-ratio: 200 / 310;
+      height: min(65vh, 560px);
+      margin: 0 auto;
+      cursor: grab;
+      perspective: 1400px;
+    }
+    .rail-modal-figure:active { cursor: grabbing; }
+    .rail-modal-spin {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      transform-origin: 50% 50%;
+    }
+    .rail-modal-info {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .rail-modal-kicker {
+      font-family: monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: #737373;
+    }
+    .rail-modal-title {
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    .rail-modal-desc {
+      font-size: 14px;
+      color: #666;
+      line-height: 1.6;
+    }
+    .rail-modal-details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      list-style: none;
+      margin-top: 8px;
+    }
+    .rail-modal-details li {
+      border: 1px solid #e0e0e0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #666;
+    }
+    .rail-modal-sides {
+      display: flex;
+      gap: 20px;
+      margin-top: 12px;
+    }
+    .rail-modal-side-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: #888;
+      position: relative;
+      padding-bottom: 4px;
+    }
+    .rail-modal-side-btn.is-active {
+      color: #000;
+    }
+    .rail-modal-side-btn.is-active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #000;
+    }
+
+    @media (max-width: 768px) {
+      .rail-modal-content {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        text-align: center;
+      }
+      .rail-modal-details, .rail-modal-sides {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">Atelier — Clothing Rail</div>
+    <nav>
+      <a href="./">Shop</a>
+      <a href="./runway.html">Runway</a>
+      <a href="./clothing-rail.html" style="color:#000; font-weight:700;">Clothing Rail</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="clothing-rail-hero" id="rail-app">
+      <div class="rail-header">
+        <p class="rail-eyebrow">Interactive Wardrobe · Autumn / Winter</p>
+        <h2 class="rail-heading">The Hanger Rail</h2>
+      </div>
+
+      <div class="rail-stage" id="rail-stage">
+        <!-- Rail Hardware -->
+        <div class="rail-bar-wrap" id="rail-bar-wrap">
+          <div class="rail-bar" id="rail-bar"></div>
+          <div class="rail-mount left"></div>
+          <div class="rail-mount right"></div>
+        </div>
+
+        <!-- Garments are dynamically injected here -->
+        <div id="garments-container"></div>
+      </div>
+
+      <div class="rail-caption-wrap" id="rail-caption">
+        <p class="rail-caption-name" id="caption-name">Select or hover a piece on the rail</p>
+        <p class="rail-caption-desc" id="caption-desc">Turn clothes to inspect silhouette, draping, textures, and details.</p>
+      </div>
+
+      <!-- Detail Modal -->
+      <div class="rail-modal" id="rail-modal">
+        <div class="rail-modal-backdrop" id="modal-backdrop"></div>
+        <button class="rail-modal-close" id="modal-close">
+          Close ✕
+        </button>
+        <div class="rail-modal-content">
+          <div class="rail-modal-figure" id="modal-figure">
+            <div class="rail-modal-spin" id="modal-spin">
+              <!-- Rendered Garment inside modal -->
+            </div>
+          </div>
+          <div class="rail-modal-info">
+            <span class="rail-modal-kicker" id="modal-kicker">01 / 06</span>
+            <h3 class="rail-modal-title" id="modal-title">Heavyweight Crew Knit</h3>
+            <p class="rail-modal-desc" id="modal-desc">100% Merino wool chunky rib knit in olive green.</p>
+            <ul class="rail-modal-details" id="modal-details"></ul>
+            <div class="rail-modal-sides">
+              <button class="rail-modal-side-btn is-active" id="btn-front">Front</button>
+              <button class="rail-modal-side-btn" id="btn-back">Back</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SVG Defs & Procedural Garment Geometry Engine -->
+  <svg width="0" height="0" style="position:absolute; width:0; height:0;" aria-hidden="true">
+    <defs id="svg-defs"></defs>
+  </svg>
+
+  <script>
+    (function() {
+      const VB_W = 200, VB_H = 310, ASPECT = VB_W / VB_H;
+      const HOOK_TOP = 4, RAIL_R = 4.6, REST = -70, PERSPECTIVE = 1100, GAP = 0.035;
+
+      const CREW = "M80,34 C88,45 112,45 120,34";
+      const ART = {
+        tee: {
+          front: {
+            body: `${CREW} C132,36 146,40 156,45 C160,48 163,52 164,57 C158,72 152,88 152,102 L153,236 C128,241 72,241 47,236 L48,102 C48,88 42,72 36,57 C37,52 40,48 44,45 C54,40 68,36 80,34 Z`,
+            sleeves: ["M44,45 C38,47 33,50 31,55 C24,64 17,76 13,92 C18,100 24,106 30,110 C35,106 42,102 48,102 C47,84 45,62 44,45 Z", "M156,45 C162,47 167,50 169,55 C176,64 183,76 187,92 C182,100 176,106 170,110 C165,106 158,102 152,102 C153,84 155,62 156,45 Z"],
+            under: "M80,34 C90,30 110,30 120,34 C112,45 88,45 80,34 Z",
+            ribs: ["M80,34 C88,45 112,45 120,34 L124,36 C114,50 86,50 76,36 Z"],
+            panels: [],
+            seams: ["M80,34 C68,36 54,40 44,45", "M120,34 C132,36 146,40 156,45"],
+            stitches: ["M14,93 C19,101 25,106 30,109", "M186,93 C181,101 175,106 170,109", "M50,229 C74,233 126,233 150,229"],
+            folds: ["M40,56 C58,76 76,94 90,120", "M160,56 C142,76 124,94 110,120", "M70,126 C66,164 72,204 66,234", "M131,128 C135,164 129,204 134,234"]
+          },
+          back: {
+            body: "M80,34 C90,31 110,31 120,34 C132,36 146,40 156,45 C160,48 163,52 164,57 C158,72 152,88 152,102 L153,236 C128,241 72,241 47,236 L48,102 C48,88 42,72 36,57 C37,52 40,48 44,45 C54,40 68,36 80,34 Z",
+            sleeves: ["M44,45 C38,47 33,50 31,55 C24,64 17,76 13,92 C18,100 24,106 30,110 C35,106 42,102 48,102 C47,84 45,62 44,45 Z", "M156,45 C162,47 167,50 169,55 C176,64 183,76 187,92 C182,100 176,106 170,110 C165,106 158,102 152,102 C153,84 155,62 156,45 Z"],
+            ribs: ["M80,34 C90,31 110,31 120,34 L121,38 C110,35 90,35 79,38 Z"],
+            panels: [],
+            seams: ["M80,34 C68,36 54,40 44,45", "M120,34 C132,36 146,40 156,45"],
+            stitches: ["M50,229 C74,233 126,233 150,229"],
+            folds: ["M40,56 C60,74 80,88 96,104", "M160,56 C140,74 120,88 104,104"]
+          }
+        },
+        knit: {
+          front: {
+            body: "M80,34 C88,46 112,46 120,34 L158,46 C162,52 163,60 163,70 L163,226 C140,231 60,231 37,226 L37,70 C37,60 38,52 42,46 Z",
+            sleeves: ["M42,46 C32,52 27,62 26,76 L20,216 C26,221 36,222 44,219 L47,98 C46,80 45,62 42,46 Z", "M158,46 C168,52 173,62 174,76 L180,216 C174,221 164,222 156,219 L153,98 C154,80 155,62 158,46 Z"],
+            under: "M80,34 C90,30 110,30 120,34 C112,46 88,46 80,34 Z",
+            ribs: ["M37,211 L163,211 L163,226 C140,231 60,231 37,226 Z", "M21,203 L45,206 L44,219 C36,222 26,221 20,216 Z", "M179,203 L155,206 L156,219 C164,222 174,221 180,216 Z", "M80,34 C88,46 112,46 120,34 L125,37 C115,53 85,53 75,37 Z"],
+            panels: [],
+            seams: ["M47,98 C46,80 45,62 42,46", "M153,98 C154,80 155,62 158,46"],
+            stitches: [],
+            folds: ["M66,60 C62,110 70,160 64,210", "M134,62 C138,112 130,162 136,210"]
+          },
+          back: {
+            body: "M80,34 C90,31 110,31 120,34 L158,46 C162,52 163,60 163,70 L163,226 C140,231 60,231 37,226 L37,70 C37,60 38,52 42,46 Z",
+            sleeves: ["M42,46 C32,52 27,62 26,76 L20,216 C26,221 36,222 44,219 L47,98 C46,80 45,62 42,46 Z", "M158,46 C168,52 173,62 174,76 L180,216 C174,221 164,222 156,219 L153,98 C154,80 155,62 158,46 Z"],
+            ribs: ["M37,211 L163,211 L163,226 C140,231 60,231 37,226 Z", "M21,203 L45,206 L44,219 C36,222 26,221 20,216 Z", "M179,203 L155,206 L156,219 C164,222 174,221 180,216 Z"],
+            panels: [],
+            seams: ["M47,98 C46,80 45,62 42,46", "M153,98 C154,80 155,62 158,46"],
+            stitches: [],
+            folds: ["M68,60 C64,110 70,160 66,210", "M132,62 C136,112 130,162 134,210"]
+          }
+        },
+        hoodie: {
+          front: {
+            body: "M80,36 C88,47 112,47 120,36 L160,48 C164,54 165,62 165,72 L165,228 C141,233 59,233 35,228 L35,72 C35,62 36,54 40,48 Z",
+            sleeves: ["M40,48 C30,54 25,64 24,80 L18,218 C24,223 35,224 43,221 L46,100 C45,82 43,64 40,48 Z", "M160,48 C170,54 175,64 176,80 L182,218 C176,223 165,224 157,221 L154,100 C155,82 157,64 160,48 Z"],
+            hood: "M72,42 C64,28 68,12 86,8 L114,8 C132,12 136,28 128,42 C116,30 84,30 72,42 Z",
+            under: "M78,38 C88,31 112,31 122,38 C112,48 88,48 78,38 Z",
+            ribs: ["M35,213 L165,213 L165,228 C141,233 59,233 35,228 Z", "M19,205 L45,208 L43,221 C35,224 24,223 18,218 Z", "M181,205 L155,208 L157,221 C165,224 176,223 182,218 Z"],
+            panels: [{ d: "M62,148 L138,148 L150,196 L50,196 Z", t: 0.035 }],
+            seams: ["M62,148 L52,186", "M138,148 L148,186"],
+            stitches: ["M64,151 L136,151", "M51,193 L149,193"],
+            folds: ["M68,64 C64,110 70,140 66,148", "M132,66 C136,110 130,140 134,148"],
+            cords: ["M92,50 C91,72 89,88 90,104", "M108,50 C109,72 111,88 110,104"]
+          },
+          back: {
+            body: "M80,36 C90,32 110,32 120,36 L160,48 C164,54 165,62 165,72 L165,228 C141,233 59,233 35,228 L35,72 C35,62 36,54 40,48 Z",
+            sleeves: ["M40,48 C30,54 25,64 24,80 L18,218 C24,223 35,224 43,221 L46,100 C45,82 43,64 40,48 Z", "M160,48 C170,54 175,64 176,80 L182,218 C176,223 165,224 157,221 L154,100 C155,82 157,64 160,48 Z"],
+            ribs: ["M35,213 L165,213 L165,228 C141,233 59,233 35,228 Z"],
+            panels: [{ d: "M76,36 C66,50 64,82 80,110 C88,120 112,120 120,110 C136,82 134,50 124,36 C112,30 88,30 76,36 Z", t: -0.06 }],
+            seams: ["M100,32 L100,118"],
+            stitches: [],
+            folds: ["M70,120 C66,160 72,190 68,212", "M130,120 C134,160 128,190 132,212"]
+          }
+        },
+        shirt: {
+          front: {
+            body: "M80,34 C88,40 112,40 120,34 L160,47 C164,53 165,60 165,70 L163,232 C150,244 124,242 100,238 C76,242 50,244 37,232 L35,70 C35,60 36,53 40,47 Z",
+            sleeves: ["M40,47 C30,53 26,63 25,78 L21,204 L45,206 L47,98 C46,80 44,63 40,47 Z", "M160,47 C170,53 174,63 175,78 L179,204 L155,206 L153,98 C154,80 156,63 160,47 Z"],
+            under: "M80,34 C90,29 110,29 120,34 L120,39 C110,34 90,34 80,39 Z",
+            ribs: [],
+            panels: [{ d: "M96,46 L104,46 L104,238 L96,238 Z", t: -0.03 }],
+            seams: ["M96,64 L96,238", "M104,64 L104,238"],
+            stitches: ["M39,230 C54,239 76,238 100,234 C124,238 146,239 161,230"],
+            folds: ["M66,128 C62,170 68,200 62,234", "M134,128 C138,170 132,200 138,234"],
+            buttons: [[100, 72], [100, 102], [100, 132], [100, 162], [100, 192], [100, 222]]
+          },
+          back: {
+            body: "M80,34 C90,30 110,30 120,34 L160,47 C164,53 165,60 165,70 L163,232 C150,244 124,242 100,238 C76,242 50,244 37,232 L35,70 C35,60 36,53 40,47 Z",
+            sleeves: ["M40,47 C30,53 26,63 25,78 L21,204 L45,206 L47,98 C46,80 44,63 40,47 Z", "M160,47 C170,53 174,63 175,78 L179,204 L155,206 L153,98 C154,80 156,63 160,47 Z"],
+            ribs: [],
+            panels: [{ d: "M40,47 L80,34 C90,30 110,30 120,34 L160,47 C162,56 163,62 164,68 C130,74 70,74 36,68 Z", t: 0.025 }],
+            seams: ["M36,68 C70,74 130,74 164,68"],
+            stitches: [],
+            folds: ["M70,90 C66,150 72,200 66,234", "M130,90 C134,150 128,200 134,234"]
+          }
+        },
+        jacket: {
+          front: {
+            body: "M80,34 C88,40 112,40 120,34 L162,48 C166,54 167,61 167,72 L166,230 L34,230 L33,72 C33,61 34,54 38,48 Z",
+            sleeves: ["M38,48 C28,54 24,64 23,80 L19,218 C26,222 37,222 44,219 L46,100 C45,82 42,64 38,48 Z", "M162,48 C172,54 176,64 177,80 L181,218 C174,222 163,222 156,219 L154,100 C155,82 158,64 162,48 Z"],
+            under: "M80,34 C90,30 110,30 120,34 L122,40 C110,35 90,35 78,40 Z",
+            ribs: [],
+            panels: [{ d: "M100,58 L106,58 L106,230 L100,230 Z", t: -0.07 }, { d: "M112,86 L142,86 L142,118 L112,118 Z", t: 0.025 }],
+            seams: ["M100,58 L100,230"],
+            stitches: ["M35,224 L165,224"],
+            folds: ["M70,74 C66,110 72,130 68,150", "M130,122 C134,136 130,146 132,150"],
+            buttons: [[106, 84], [106, 118], [106, 152], [106, 186]]
+          },
+          back: {
+            body: "M80,34 C90,30 110,30 120,34 L162,48 C166,54 167,61 167,72 L166,230 L34,230 L33,72 C33,61 34,54 38,48 Z",
+            sleeves: ["M38,48 C28,54 24,64 23,80 L19,218 C26,222 37,222 44,219 L46,100 C45,82 42,64 38,48 Z", "M162,48 C172,54 176,64 177,80 L181,218 C174,222 163,222 156,219 L154,100 C155,82 158,64 162,48 Z"],
+            ribs: [],
+            panels: [],
+            seams: ["M36,76 C70,82 130,82 164,76"],
+            stitches: ["M35,224 L165,224"],
+            folds: ["M70,90 C66,150 72,196 68,228", "M130,90 C134,150 128,196 132,228"]
+          }
+        },
+        coat: {
+          front: {
+            body: "M80,34 C88,40 112,40 120,34 L164,50 C168,56 169,63 169,74 L174,294 L26,294 L31,74 C31,63 32,56 36,50 Z",
+            sleeves: ["M36,50 C26,56 22,66 21,82 L16,240 C23,244 34,244 42,241 L45,104 C44,86 40,66 36,50 Z", "M164,50 C174,56 178,66 179,82 L184,240 C177,244 166,244 158,241 L155,104 C156,86 160,66 164,50 Z"],
+            under: "M80,34 C90,28 110,28 120,34 L118,42 C110,37 90,37 82,42 Z",
+            ribs: [],
+            panels: [{ d: "M100,128 L106,128 L106,294 L100,294 Z", t: -0.06 }],
+            seams: ["M100,128 L100,294"],
+            stitches: ["M28,288 L172,288"],
+            folds: ["M60,96 C56,170 64,230 54,292", "M140,96 C144,170 136,230 146,292"],
+            buttons: [[112, 146], [112, 180], [112, 214]]
+          },
+          back: {
+            body: "M80,34 C90,30 110,30 120,34 L164,50 C168,56 169,63 169,74 L174,294 L26,294 L31,74 C31,63 32,56 36,50 Z",
+            sleeves: ["M36,50 C26,56 22,66 21,82 L16,240 C23,244 34,244 42,241 L45,104 C44,86 40,66 36,50 Z", "M164,50 C174,56 178,66 179,82 L184,240 C177,244 166,244 158,241 L155,104 C156,86 160,66 164,50 Z"],
+            ribs: [],
+            panels: [],
+            seams: ["M100,44 L100,294"],
+            stitches: ["M28,288 L172,288"],
+            folds: ["M62,96 C58,170 66,230 56,292", "M138,96 C142,170 134,230 144,292"]
+          }
+        }
+      };
+
+      const SIDE = {
+        tee: { hem: 240, long: false, hood: false, width: 0.23 },
+        knit: { hem: 232, long: true, hood: false, width: 0.25 },
+        hoodie: { hem: 234, long: true, hood: true, width: 0.33 },
+        shirt: { hem: 244, long: true, hood: false, width: 0.25 },
+        jacket: { hem: 234, long: true, hood: false, width: 0.27 },
+        coat: { hem: 296, long: true, hood: false, width: 0.27 }
+      };
+
+      function sideShapes(kind) {
+        const s = SIDE[kind];
+        const hem = s.hem;
+        const cuff = s.long ? hem - 24 : 104;
+        const body = `M86,60 C85,96 88,132 85,168 C83,196 84,${hem - 18} 85,${hem} C92,${hem + 5} 109,${hem + 5} 116,${hem} C117,${hem - 18} 118,196 116,168 C113,132 116,96 114,60 Z`;
+        const sleeve = `M84,56 C84,47 90,43 100,43 C110,43 116,47 116,56 C117,${Math.round(cuff * 0.62)} 119,${cuff - 14} 119,${cuff - 2} C119,${cuff + 4} 116,${cuff + 7} 111,${cuff + 7} C100,${cuff + 8} 90,${cuff + 6} 83,${cuff + 2} C80,${cuff - 1} 80,${cuff - 6} 81,${cuff - 10} C83,${cuff - 24} 83,70 84,56 Z`;
+        const hood = s.hood ? "M110,46 C128,36 138,54 134,76 C130,90 118,94 113,86 C113,74 112,60 110,46 Z" : null;
+        return { body, sleeve, hood, cuff };
+      }
+
+      const HOOK = "M100,36 L100,-0.4 C100,-3.4 102.2,-4.2 103.9,-2.8 C104.9,-2 105.4,-1.2 105.6,-0.2";
+      const BAR = "M38,57 Q70,38 100,36 Q130,38 162,57";
+
+      // 6 Sample Garments
+      const ITEMS = [
+        { id: "1", name: "Heavyweight Boxy Tee", kind: "tee", color: "#f3ede2", trim: "#4a4a4a", tag: "$85", description: "280gsm heavyweight combed organic cotton jersey in vintage bone.", details: ["100% Organic Cotton", "Pre-shrunk", "Custom Rib Collar"] },
+        { id: "2", name: "Chunky Merino Knit", kind: "knit", color: "#4f5847", trim: "#383f33", tag: "$220", description: "Seamless five-gauge Italian merino wool in military olive.", details: ["100% Italian Merino", "Five-gauge knit", "Ribbed Cuffs & Hem"] },
+        { id: "3", name: "Signature Oversized Hoodie", kind: "hoodie", color: "#252422", trim: "#1a1918", tag: "$175", description: "Double-faced brushed fleece hoodie in washed obsidian black.", details: ["500gsm French Terry", "Double-layered hood", "No drawstrings"] },
+        { id: "4", name: "Structured Oxford Overshirt", kind: "shirt", color: "#6a7b8c", trim: "#3d4752", tag: "$145", description: "Heavyweight garment-dyed cotton oxford in slate steel.", details: ["100% Cotton", "Corozo nut buttons", "Chest flap pockets"] },
+        { id: "5", name: "Insulated Harrington Jacket", kind: "jacket", color: "#8a5d3b", trim: "#5c3d26", tag: "$290", description: "Weather-resistant cotton twill shell with Primaloft gold insulation in saddle amber.", details: ["Water repellent", "Two-way brass zip", "Storm flap"] },
+        { id: "6", name: "Minimalist Wool Overcoat", kind: "coat", color: "#18181a", trim: "#101012", tag: "$480", description: "Unstructured tailored wool-cashmere blend walking coat in jet black.", details: ["90% Wool, 10% Cashmere", "Horn buttons", "Single back vent"] }
+      ];
+
+      function renderHanger(side, kind) {
+        return `
+          <svg viewBox="0 0 ${VB_W} ${VB_H}" class="hanger-svg" style="position:absolute; inset:0; width:100%; height:100%; overflow:visible;">
+            <path d="${BAR}" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="9.5" stroke-linecap="round" transform="translate(0.6 1.6)"/>
+            <path d="${BAR}" fill="none" stroke="#96522c" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="${HOOK}" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="3.4" stroke-linecap="round" transform="translate(0.9 1.1)"/>
+            <path d="${HOOK}" fill="none" stroke="#d4d4d8" stroke-width="2.6" stroke-linecap="round"/>
+            <rect x="96" y="27" width="8" height="9" rx="2" fill="#d4d4d8"/>
+          </svg>
+        `;
+      }
+
+      function renderFabric(kind, side, color, trim) {
+        const art = ART[kind][side];
+        return `
+          <svg viewBox="0 0 ${VB_W} ${VB_H}" style="position:absolute; inset:0; width:100%; height:100%; overflow:visible;">
+            <path d="${art.body}" fill="${color}" />
+            ${art.sleeves.map(d => `<path d="${d}" fill="${color}" />`).join("")}
+            ${art.ribs ? art.ribs.map(d => `<path d="${d}" fill="${trim}" />`).join("") : ""}
+            ${art.panels ? art.panels.map(p => `<path d="${p.d}" fill="${trim}" />`).join("") : ""}
+            ${art.folds ? art.folds.map(d => `<path d="${d}" fill="none" stroke="black" stroke-opacity="0.18" stroke-width="3" />`).join("") : ""}
+            ${art.seams ? art.seams.map(d => `<path d="${d}" fill="none" stroke="black" stroke-opacity="0.22" stroke-width="0.8" />`).join("") : ""}
+            ${art.buttons ? art.buttons.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${trim}" />`).join("") : ""}
+          </svg>
+        `;
+      }
+
+      function renderSideArt(kind, color, trim) {
+        const { body, sleeve, hood, cuff } = sideShapes(kind);
+        return `
+          <svg viewBox="0 0 ${VB_W} ${VB_H}" style="position:absolute; inset:0; width:100%; height:100%; overflow:visible;">
+            ${hood ? `<path d="${hood}" fill="${color}" stroke="black" stroke-opacity="0.2" stroke-width="1.2" />` : ""}
+            <path d="${body}" fill="${color}" />
+            <path d="${sleeve}" fill="${color}" />
+            <ellipse cx="100" cy="46" rx="10" ry="3.2" fill="${trim}" />
+            <path d="${HOOK}" fill="none" stroke="#d4d4d8" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        `;
+      }
+
+      // App Controller
+      const container = document.getElementById("garments-container");
+      const stage = document.getElementById("rail-stage");
+      const barWrap = document.getElementById("rail-bar-wrap");
+      const captionName = document.getElementById("caption-name");
+      const captionDesc = document.getElementById("caption-desc");
+
+      let width = stage.clientWidth;
+      let h = Math.min(360, Math.max(220, width * 0.35));
+      const boxW = h * ASPECT;
+      const railY = Math.round(h * 0.07) + 10;
+      const railR = Math.max(3, Math.round((RAIL_R / VB_H) * h * 10) / 10);
+
+      stage.style.height = `${Math.round(railY + h + 24)}px`;
+      barWrap.style.top = `${railY - railR}px`;
+      barWrap.style.height = `${railR * 2}px`;
+
+      let activeIndex = null;
+      const slots = [];
+      const sim = {
+        x: [], vx: [], tx: [],
+        turn: [], vturn: [], tturn: [],
+        swing: [], vswing: []
+      };
+
+      ITEMS.forEach((item, i) => {
+        const slot = document.createElement("button");
+        slot.className = "garment-slot";
+        slot.style.width = `${boxW}px`;
+        slot.style.height = `${h}px`;
+        slot.style.top = `${railY - (HOOK_TOP / VB_H) * h}px`;
+
+        slot.innerHTML = `
+          <div class="garment-swing">
+            <div class="garment-side">
+              ${renderSideArt(item.kind, item.color, item.trim)}
+            </div>
+            <div class="garment-turn">
+              <div class="garment-face front">
+                ${renderHanger("front", item.kind)}
+                ${renderFabric(item.kind, "front", item.color, item.trim)}
+              </div>
+              <div class="garment-face back">
+                ${renderHanger("back", item.kind)}
+                ${renderFabric(item.kind, "back", item.color, item.trim)}
+              </div>
+            </div>
+            ${item.tag ? `
+              <div class="garment-tag" style="top: ${(32 / VB_H) * h}px;">
+                <span class="garment-tag-string"></span>
+                <span class="garment-tag-card">${item.tag}</span>
+              </div>
+            ` : ""}
+          </div>
+        `;
+
+        slot.addEventListener("mouseenter", () => choose(i));
+        slot.addEventListener("click", () => openModal(i));
+
+        container.appendChild(slot);
+        slots.push(slot);
+
+        sim.x.push(0); sim.vx.push(0); sim.tx.push(0);
+        sim.turn.push(REST); sim.vturn.push(0); sim.tturn.push(REST);
+        sim.swing.push(0); sim.vswing.push(0);
+      });
+
+      function layoutTargets() {
+        width = stage.clientWidth;
+        const total = ITEMS.length;
+        const spacing = (width - 60) / total;
+        for (let i = 0; i < total; i++) {
+          sim.tx[i] = 30 + spacing * i + spacing / 2;
+          sim.tturn[i] = i === activeIndex ? 0 : REST;
+        }
+      }
+      layoutTargets();
+      for (let i = 0; i < ITEMS.length; i++) sim.x[i] = sim.tx[i];
+
+      function choose(idx) {
+        activeIndex = idx;
+        for (let i = 0; i < ITEMS.length; i++) {
+          sim.tturn[i] = i === idx ? 0 : REST;
+        }
+        if (idx !== null) {
+          const item = ITEMS[idx];
+          captionName.textContent = item.name;
+          captionDesc.textContent = item.description;
+          sim.vswing[idx] = (sim.vswing[idx] || 0) + 12;
+        } else {
+          captionName.textContent = "Select or hover a piece on the rail";
+          captionDesc.textContent = "Turn clothes to inspect silhouette, draping, textures, and details.";
+        }
+      }
+
+      stage.addEventListener("mouseleave", () => choose(null));
+
+      // Physics Loop
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.034, (now - last) / 1000);
+        last = now;
+
+        for (let i = 0; i < ITEMS.length; i++) {
+          // X spring
+          const ax = -130 * (sim.x[i] - sim.tx[i]) - 18 * sim.vx[i];
+          sim.vx[i] += ax * dt;
+          sim.x[i] += sim.vx[i] * dt;
+
+          // Turn spring
+          const at = -150 * (sim.turn[i] - sim.tturn[i]) - 19 * sim.vturn[i];
+          sim.vturn[i] += at * dt;
+          sim.turn[i] += sim.vturn[i] * dt;
+
+          // Swing spring
+          const as = -24 * sim.swing[i] - 2.1 * sim.vswing[i];
+          sim.vswing[i] += as * dt;
+          sim.swing[i] += sim.vswing[i] * dt;
+
+          // Apply transforms
+          const slot = slots[i];
+          slot.style.transform = `translate3d(${sim.x[i] - boxW / 2}px, 0, 0)`;
+
+          const sw = slot.querySelector(".garment-swing");
+          sw.style.transform = `rotate(${sim.swing[i]}deg)`;
+
+          const tu = slot.querySelector(".garment-turn");
+          tu.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${sim.turn[i]}deg)`;
+
+          const sd = slot.querySelector(".garment-side");
+          const e = Math.max(0, Math.min(1, 1 - sim.turn[i] / REST));
+          tu.style.opacity = (e > 0.45 ? (e - 0.45) / 0.15 : 0).toString();
+          sd.style.opacity = (e < 0.55 ? (0.55 - e) / 0.15 : 0).toString();
+          sd.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${Math.min(1, e * 2) * -84}deg)`;
+
+          slot.style.zIndex = i === activeIndex ? "30" : (10 + i).toString();
+        }
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      window.addEventListener("resize", () => {
+        layoutTargets();
+      });
+
+      // Modal Details logic
+      const modal = document.getElementById("rail-modal");
+      const modalClose = document.getElementById("modal-close");
+      const modalBackdrop = document.getElementById("modal-backdrop");
+      const modalSpin = document.getElementById("modal-spin");
+      const modalKicker = document.getElementById("modal-kicker");
+      const modalTitle = document.getElementById("modal-title");
+      const modalDesc = document.getElementById("modal-desc");
+      const modalDetails = document.getElementById("modal-details");
+      const btnFront = document.getElementById("btn-front");
+      const btnBack = document.getElementById("btn-back");
+
+      let modalAngle = 0;
+      let currentModalIdx = null;
+
+      function openModal(idx) {
+        currentModalIdx = idx;
+        const item = ITEMS[idx];
+        modalKicker.textContent = `0${idx + 1} / 0${ITEMS.length}`;
+        modalTitle.textContent = item.name;
+        modalDesc.textContent = item.description;
+        modalDetails.innerHTML = item.details.map(d => `<li>${d}</li>`).join("");
+
+        modalSpin.innerHTML = `
+          <div class="garment-face front" style="position:absolute; inset:0; backface-visibility:hidden;">
+            ${renderHanger("front", item.kind)}
+            ${renderFabric(item.kind, "front", item.color, item.trim)}
+          </div>
+          <div class="garment-face back" style="position:absolute; inset:0; backface-visibility:hidden; transform:rotateY(180deg);">
+            ${renderHanger("back", item.kind)}
+            ${renderFabric(item.kind, "back", item.color, item.trim)}
+          </div>
+        `;
+
+        modalAngle = 0;
+        modalSpin.style.transform = "rotateY(0deg)";
+        btnFront.classList.add("is-active");
+        btnBack.classList.remove("is-active");
+
+        modal.classList.add("is-open");
+      }
+
+      function closeModal() {
+        modal.classList.remove("is-open");
+      }
+
+      modalClose.addEventListener("click", closeModal);
+      modalBackdrop.addEventListener("click", closeModal);
+
+      btnFront.addEventListener("click", () => {
+        modalAngle = 0;
+        modalSpin.style.transition = "transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)";
+        modalSpin.style.transform = "rotateY(0deg)";
+        btnFront.classList.add("is-active");
+        btnBack.classList.remove("is-active");
+      });
+
+      btnBack.addEventListener("click", () => {
+        modalAngle = 180;
+        modalSpin.style.transition = "transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)";
+        modalSpin.style.transform = "rotateY(180deg)";
+        btnBack.classList.add("is-active");
+        btnFront.classList.remove("is-active");
+      });
+
+      // Drag spin inside modal figure
+      const modalFigure = document.getElementById("modal-figure");
+      let dragStartX = 0, isDraggingModal = false, startAngle = 0;
+
+      modalFigure.addEventListener("pointerdown", (e) => {
+        isDraggingModal = true;
+        dragStartX = e.clientX;
+        startAngle = modalAngle;
+        modalSpin.style.transition = "none";
+        modalFigure.setPointerCapture(e.pointerId);
+      });
+
+      modalFigure.addEventListener("pointermove", (e) => {
+        if (!isDraggingModal) return;
+        const dx = e.clientX - dragStartX;
+        modalAngle = startAngle + dx * 0.5;
+        modalSpin.style.transform = `rotateY(${modalAngle}deg)`;
+      });
+
+      modalFigure.addEventListener("pointerup", () => {
+        if (!isDraggingModal) return;
+        isDraggingModal = false;
+        const norm = ((modalAngle % 360) + 360) % 360;
+        const isBack = norm > 90 && norm < 270;
+        modalAngle = Math.round(modalAngle / 360) * 360 + (isBack ? 180 : 0);
+        modalSpin.style.transition = "transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)";
+        modalSpin.style.transform = `rotateY(${modalAngle}deg)`;
+        btnFront.classList.toggle("is-active", !isBack);
+        btnBack.classList.toggle("is-active", isBack);
+      });
+    })();
+  </script>
+</body>
+</html>
