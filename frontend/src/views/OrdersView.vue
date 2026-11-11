@@ -4,11 +4,70 @@ import { RouterLink } from 'vue-router'
 import { get, post, ApiError } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
 import OrderStatusBadge from '@/components/OrderStatusBadge.vue'
-import type { Paginated, Order, OrderStatus } from '@/types'
+import OrderTracking from '@/components/OrderTracking.vue'
+import type { Paginated, Order, OrderStatus, OrderTrackingStep } from '@/types'
 
 const actionMessage = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const payingId = ref<number | null>(null)
+
+function getOrderTrackingSteps(order: Order): OrderTrackingStep[] {
+  const createdAtStr = new Date(order.created_at).toLocaleString('pt-PT', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const updatedAtStr = order.updated_at
+    ? new Date(order.updated_at).toLocaleString('pt-PT', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+
+  if (order.status === 'cancelled') {
+    return [
+      {
+        name: 'Encomenda Registada',
+        timestamp: createdAtStr,
+        isCompleted: true,
+      },
+      {
+        name: 'Encomenda Cancelada',
+        timestamp: updatedAtStr || 'Cancelada',
+        isCompleted: true,
+      },
+    ]
+  }
+
+  const isPaid = order.status === 'paid' || order.status === 'shipped'
+  const isShipped = order.status === 'shipped'
+
+  return [
+    {
+      name: 'Encomenda Registada',
+      timestamp: createdAtStr,
+      isCompleted: true,
+    },
+    {
+      name: 'Pagamento Confirmado',
+      timestamp: isPaid ? (updatedAtStr || 'Confirmado') : 'A aguardar pagamento',
+      isCompleted: isPaid,
+    },
+    {
+      name: 'Expedida e em Trânsito',
+      timestamp: isShipped ? (updatedAtStr || 'Em trânsito') : 'A aguardar expedição',
+      isCompleted: isShipped,
+    },
+    {
+      name: 'Entregue',
+      timestamp: isShipped ? 'Estimativa: 24h a 48h' : 'Pendente de expedição',
+      isCompleted: false,
+    },
+  ]
+}
 
 const { data, status, error, reload } = useFetch<Paginated<Order>>(() =>
   get('/api/v1/orders/'),
@@ -80,6 +139,11 @@ async function pay(orderId: number) {
                 {{ item.quantity }}x {{ item.product_name }} ({{ item.unit_price }} €)
               </li>
             </ul>
+
+            <div class="order-tracking-wrapper">
+              <h4 class="tracking-heading">Acompanhamento do Pedido</h4>
+              <OrderTracking :steps="getOrderTrackingSteps(order)" />
+            </div>
           </div>
 
           <div v-if="order.status === 'pending'" class="order-actions">
@@ -179,5 +243,18 @@ async function pay(orderId: number) {
   margin: 0.5rem 0;
   padding-left: 1.25rem;
   color: #475569;
+}
+.order-tracking-wrapper {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+.tracking-heading {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
 }
 </style>

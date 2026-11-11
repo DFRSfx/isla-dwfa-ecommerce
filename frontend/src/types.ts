@@ -15,6 +15,12 @@ export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'cancelled'
 export type Payment = components['schemas']['Payment']
 export type Me = components['schemas']['Me']
 
+export interface OrderTrackingStep {
+  name: string
+  timestamp: string
+  isCompleted: boolean
+}
+
 export interface TokenPair {
   access: string
   refresh: string
