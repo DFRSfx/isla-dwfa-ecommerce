@@ -32,7 +32,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--categories", type=int, default=5, help="Number of categories to seed"
         )
-        parser.add_argument("--products", type=int, default=30, help="Number of products to seed")
+        parser.add_argument("--products", type=int, default=40, help="Number of products to seed")
         parser.add_argument("--customers", type=int, default=15, help="Number of customers to seed")
         parser.add_argument("--orders", type=int, default=25, help="Number of orders to seed")
 
@@ -95,10 +95,10 @@ class Command(BaseCommand):
             )
             categories.append(category)
 
-        # 2. Products
+        # 2. Products (40 products: SKU-00000..SKU-00039; SKU-0000 matches 10 products)
         products = []
-        for i in range(1, num_products + 1):
-            category = categories[(i - 1) % len(categories)]
+        for i in range(num_products):
+            category = categories[i % len(categories)]
             product, _ = Product.objects.get_or_create(
                 sku=f"SKU-{i:05d}",
                 defaults={
@@ -113,8 +113,28 @@ class Command(BaseCommand):
             )
             products.append(product)
 
-        # 3. Customers (at least 3 known owners with pass1234 password)
-        customers = []
+        # 3. Known Customer 'ana' (required by Ficha 04 handout for login 'ana' / 'pass1234')
+        ana_user, _ = User.objects.get_or_create(
+            username="ana",
+            defaults={
+                "email": "ana@example.com",
+                "first_name": "Ana",
+                "last_name": "Silva",
+            },
+        )
+        ana_user.set_password("pass1234")
+        ana_user.save()
+
+        ana_customer, _ = Customer.objects.get_or_create(
+            user=ana_user,
+            defaults={
+                "phone": "+351912345678",
+                "address": "Avenida dos Aliados 100, Porto",
+            },
+        )
+
+        # 4. Other Customers (known owners with pass1234: cliente1, cliente2, cliente3)
+        customers = [ana_customer]
         for i in range(1, num_customers + 1):
             username = f"cliente{i}" if i <= 3 else f"customer_{i}"
             email = f"{username}@example.com"
@@ -138,16 +158,76 @@ class Command(BaseCommand):
             )
             customers.append(customer)
 
-        # 4. Orders & OrderItems & Payments (covering pending, paid, shipped, cancelled)
+        # 5. Orders & OrderItems & Payments
+        # Ficha 04 requires 'ana' to have 10 orders across statuses (PENDING, PAID, SHIPPED)
+        created_orders = []
+        ana_statuses = [
+            OrderStatus.PENDING,
+            OrderStatus.PAID,
+            OrderStatus.SHIPPED,
+            OrderStatus.PAID,
+            OrderStatus.SHIPPED,
+            OrderStatus.PENDING,
+            OrderStatus.PAID,
+            OrderStatus.SHIPPED,
+            OrderStatus.PAID,
+            OrderStatus.PENDING,
+        ]
+        for idx, status in enumerate(ana_statuses, start=1):
+            shipping_addr = f"Morada de entrega da Ana #{idx}"
+            order = Order.objects.filter(
+                customer=ana_customer, shipping_address=shipping_addr
+            ).first()
+            if not order:
+                order = Order.objects.create(
+                    customer=ana_customer,
+                    status=status,
+                    shipping_address=shipping_addr,
+                )
+            else:
+                order.status = status
+                order.save(update_fields=["status"])
+            created_orders.append(order)
+
+            # Order items: 2 distinct products
+            prod1 = products[(idx * 2) % len(products)]
+            prod2 = products[(idx * 2 + 1) % len(products)]
+            for prod in {prod1, prod2}:
+                OrderItem.objects.get_or_create(
+                    order=order,
+                    product=prod,
+                    defaults={
+                        "quantity": 1 + (idx % 3),
+                        "unit_price": prod.price,
+                    },
+                )
+
+            # Payment
+            pay_status = (
+                PaymentStatus.COMPLETED
+                if order.status in (OrderStatus.PAID, OrderStatus.SHIPPED)
+                else PaymentStatus.PENDING
+            )
+            Payment.objects.get_or_create(
+                order=order,
+                defaults={
+                    "amount": Decimal("49.99"),
+                    "status": pay_status,
+                    "provider": "multibanco",
+                    "transaction_id": f"txn_ana_{idx:05d}",
+                    "metadata": {"seeded": True, "user": "ana"},
+                },
+            )
+
+        # Additional orders across other customers
         order_statuses = [
             OrderStatus.PENDING,
             OrderStatus.PAID,
             OrderStatus.SHIPPED,
             OrderStatus.CANCELLED,
         ]
-        created_orders = []
         for i in range(1, num_orders + 1):
-            customer = customers[(i - 1) % len(customers)]
+            customer = customers[1 + ((i - 1) % (len(customers) - 1))]
             status = order_statuses[(i - 1) % len(order_statuses)]
             order = (
                 Order.objects.filter(shipping_address=f"Address for order #{i}").first()

@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/v1/auth/logout/
+         *     Envia o refresh token para a blacklist, invalidando a sessão no servidor.
+         */
+        post: operations["v1_auth_logout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/token/": {
         parameters: {
             query?: never;
@@ -128,14 +148,16 @@ export interface paths {
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         get: operations["v1_coupons_list"];
         put?: never;
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         post: operations["v1_coupons_create"];
         delete?: never;
@@ -154,20 +176,23 @@ export interface paths {
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         get: operations["v1_coupons_retrieve"];
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         put: operations["v1_coupons_update"];
         post?: never;
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         delete: operations["v1_coupons_destroy"];
         options?: never;
@@ -175,7 +200,8 @@ export interface paths {
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         patch: operations["v1_coupons_partial_update"];
         trace?: never;
@@ -192,7 +218,8 @@ export interface paths {
         /**
          * @description Recurso de Membro 2: Cupões de Desconto
          *     - Gestão completa (CRUD) restrita aos gestores (IsGestor);
-         *     - Ação personalizada /validate/ acessível a clientes autenticados para validar cupões.
+         *     - Regra por objeto: clientes elegíveis podem consultar cupões que usaram ou válidos;
+         *     - Ação personalizada /validate/ acessível a clientes autenticados com regra de 1x por cliente.
          */
         post: operations["v1_coupons_validate_create"];
         delete?: never;
@@ -572,13 +599,11 @@ export interface components {
         Coupon: {
             readonly id: number;
             code: string;
-            /** Format: int64 */
             discount_percent: number;
             /** Format: date-time */
             valid_from: string;
             /** Format: date-time */
             valid_to: string;
-            /** Format: int64 */
             max_uses?: number;
             readonly times_used: number;
             is_active?: boolean;
@@ -610,6 +635,9 @@ export interface components {
             readonly id: number;
             readonly customer: number;
             readonly customer_username: string;
+            coupon?: number | null;
+            readonly coupon_code: string;
+            readonly discount_percent: number;
             readonly status: components["schemas"]["OrderStatusEnum"];
             shipping_address: string;
             /**
@@ -628,7 +656,6 @@ export interface components {
             order: number;
             product: number;
             readonly product_name: string;
-            /** Format: int64 */
             quantity?: number;
             /** Format: decimal */
             readonly unit_price: string;
@@ -637,7 +664,6 @@ export interface components {
             readonly id: number;
             product: number;
             readonly product_name: string;
-            /** Format: int64 */
             quantity?: number;
             /** Format: decimal */
             readonly unit_price: string;
@@ -788,13 +814,11 @@ export interface components {
         PatchedCoupon: {
             readonly id?: number;
             code?: string;
-            /** Format: int64 */
             discount_percent?: number;
             /** Format: date-time */
             valid_from?: string;
             /** Format: date-time */
             valid_to?: string;
-            /** Format: int64 */
             max_uses?: number;
             readonly times_used?: number;
             is_active?: boolean;
@@ -817,6 +841,9 @@ export interface components {
             readonly id?: number;
             readonly customer?: number;
             readonly customer_username?: string;
+            coupon?: number | null;
+            readonly coupon_code?: string;
+            readonly discount_percent?: number;
             readonly status?: components["schemas"]["OrderStatusEnum"];
             shipping_address?: string;
             /**
@@ -835,7 +862,6 @@ export interface components {
             order?: number;
             product?: number;
             readonly product_name?: string;
-            /** Format: int64 */
             quantity?: number;
             /** Format: decimal */
             readonly unit_price?: string;
@@ -862,7 +888,6 @@ export interface components {
             description?: string;
             /** Format: decimal */
             price?: string;
-            /** Format: int64 */
             stock?: number;
             is_active?: boolean;
             /** Format: date-time */
@@ -876,7 +901,6 @@ export interface components {
             readonly product_name?: string;
             readonly customer?: number;
             readonly customer_username?: string;
-            /** Format: int64 */
             rating?: number;
             title?: string;
             comment?: string;
@@ -915,7 +939,6 @@ export interface components {
             description?: string;
             /** Format: decimal */
             price: string;
-            /** Format: int64 */
             stock?: number;
             is_active?: boolean;
             /** Format: date-time */
@@ -929,7 +952,6 @@ export interface components {
             readonly product_name: string;
             readonly customer: number;
             readonly customer_username: string;
-            /** Format: int64 */
             rating?: number;
             title?: string;
             comment?: string;
@@ -1003,6 +1025,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+        };
+    };
+    v1_auth_logout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    refresh: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail?: string;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail?: string;
+                    };
                 };
             };
         };

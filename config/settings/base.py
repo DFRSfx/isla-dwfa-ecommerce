@@ -151,9 +151,19 @@ SIMPLE_JWT = {
     "UPDATE_LAST_LOGIN": True,
 }
 
-# Só a origem da SPA (Vite na Aula 05); nunca CORS_ALLOW_ALL_ORIGINS fora de dev
-# Only the SPA origin (Vite in Aula 05); never CORS_ALLOW_ALL_ORIGINS outside dev
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+# Só as origens da SPA em desenvolvimento; nunca CORS_ALLOW_ALL_ORIGINS fora de dev
+# Only the SPA origins in dev; never CORS_ALLOW_ALL_ORIGINS outside dev
+CORS_ALLOWED_ORIGINS = env.list(
+    "CORS_ALLOWED_ORIGINS",
+    default=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+)
 CORS_URLS_REGEX = r"^/api/.*$"
 
 # Content Security Policy (CSP - Ficha 03 Opcional)

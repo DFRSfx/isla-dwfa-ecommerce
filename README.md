@@ -67,11 +67,16 @@ uv run python manage.py migrate
 # 6. Popular a base de dados com dados de demonstração (seed idempotente)
 uv run python manage.py seed
 
-# 7. Executar a suite de testes (81 testes com pytest)
+# 7. Executar a suite de testes (92 testes com pytest)
 uv run pytest
 
-# 8. Iniciar o servidor de desenvolvimento
+# 8. Iniciar o servidor de desenvolvimento Django (Backend)
 uv run python manage.py runserver
+
+# 9. Iniciar o frontend SPA Vue 3 (num segundo terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
 - **Swagger UI:** [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
@@ -90,6 +95,7 @@ Após executar `uv run python manage.py seed`, ficam disponíveis as seguintes c
 | Papel | Username | E-mail | Password | Descrição |
 |---|---|---|:---:|---|
 | **Gestor da Loja** | `gestor` | `gestor@example.com` | `pass1234` | Membro do grupo `gestores`. Acesso total à API e catálogo. |
+| **Cliente Ana (SPA Ficha 04)** | `ana` | `ana@example.com` | `pass1234` | Cliente com 10 encomendas para teste imediato de `/orders`. |
 | **Cliente 1** | `cliente1` | `cliente1@example.com` | `pass1234` | Cliente com histórico de encomendas e avaliações. |
 | **Cliente 2** | `cliente2` | `cliente2@example.com` | `pass1234` | Cliente com encomendas pendentes e concluídas. |
 | **Cliente 3** | `cliente3` | `cliente3@example.com` | `pass1234` | Cliente com encomendas concluídas e pagamentos. |
@@ -130,4 +136,4 @@ Em cumprimento das diretrizes de integridade académica e boas práticas da unid
   - Elaboração da documentação técnica e arquitetural em `docs/m1.md` e `docs/decisions.md`.
 - **Como o código foi validado:**
   - Todo o código gerado foi inspecionado, revisto e testado manualmente pelos membros do grupo.
-  - Foi garantida a aprovação de 100% dos testes unitários e de integração (`81 passed`), ausência de queries N+1, conformidade estrita com o linter `ruff` (zero warnings), inexistência de migrações em falta e validação bem-sucedida de segurança em `check --deploy`.
+  - Foi garantida a aprovação de 100% dos testes unitários e de integração (`92 passed`), ausência de queries N+1, conformidade estrita com o linter `ruff` (zero warnings), inexistência de migrações em falta e validação bem-sucedida de segurança em `check --deploy`.
