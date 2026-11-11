@@ -254,7 +254,10 @@ class CouponViewSet(viewsets.ModelViewSet):
     def validate(self, request):
         serializer = CouponValidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        customer = getattr(request.user, "customer_profile", None)
+        customer = (
+            getattr(request.user, "customer", None)
+            or Customer.objects.filter(user=request.user).first()
+        )
         coupon = validate_coupon_code(serializer.validated_data["code"], customer=customer)
         log_audit(
             action="coupon.validated",

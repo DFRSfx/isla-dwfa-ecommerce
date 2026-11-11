@@ -159,7 +159,10 @@ class OrderSerializer(serializers.ModelSerializer):
         coupon = attrs.get("coupon")
         request = self.context.get("request")
         if coupon and request and request.user.is_authenticated:
-            customer = getattr(request.user, "customer_profile", None)
+            customer = (
+                getattr(request.user, "customer", None)
+                or Customer.objects.filter(user=request.user).first()
+            )
             if customer:
                 can_use, msg = coupon.can_be_used_by(customer)
                 if not can_use:

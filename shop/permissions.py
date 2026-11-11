@@ -90,7 +90,10 @@ class IsCouponManagerOrEligibleCustomer(BasePermission):
         if is_gestor(request.user):
             return True
         if request.method in SAFE_METHODS and bool(request.user and request.user.is_authenticated):
-            customer = getattr(request.user, "customer_profile", None)
+            try:
+                customer = request.user.customer
+            except Exception:
+                customer = None
             if customer and obj.orders.filter(customer=customer).exists():
                 return True
             return obj.is_valid()
