@@ -133,6 +133,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
+    "EXCEPTION_HANDLER": "core.exceptions.problem_details_exception_handler",
 }
 
 SPECTACULAR_SETTINGS = {

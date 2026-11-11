@@ -125,6 +125,11 @@ class OrderItemNestedSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemNestedSerializer(many=True, required=False)
     customer_username = serializers.CharField(source="customer.user.username", read_only=True)
+    coupon = serializers.PrimaryKeyRelatedField(
+        queryset=Coupon.objects.all(), required=False, allow_null=True
+    )
+    coupon_code = serializers.CharField(source="coupon.code", read_only=True)
+    discount_percent = serializers.IntegerField(source="coupon.discount_percent", read_only=True)
     total = serializers.DecimalField(
         max_digits=10, decimal_places=2, read_only=True, default=Decimal("0.00")
     )
@@ -135,6 +140,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "id",
             "customer",
             "customer_username",
+            "coupon",
+            "coupon_code",
+            "discount_percent",
             "status",
             "shipping_address",
             "total",
@@ -145,6 +153,21 @@ class OrderSerializer(serializers.ModelSerializer):
         # customer vem do request.user (perform_create); para o cliente, status só muda via
         # /pay/ · customer comes from request.user; for customers, status only changes via /pay/
         read_only_fields = ["customer", "status", "total", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        coupon = attrs.get("coupon")
+        request = self.context.get("request")
+        if coupon and request and request.user.is_authenticated:
+            customer = (
+                getattr(request.user, "customer", None)
+                or Customer.objects.filter(user=request.user).first()
+            )
+            if customer:
+                can_use, msg = coupon.can_be_used_by(customer)
+                if not can_use:
+                    raise serializers.ValidationError({"coupon": msg})
+        return attrs
 
     def validate_items(self, items):
         # A BD tem UniqueConstraint(order, product): repetir o produto daria 500

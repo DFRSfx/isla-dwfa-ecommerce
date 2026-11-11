@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 from rest_framework import exceptions, status
 
@@ -90,13 +92,28 @@ def pay_order(order: Order) -> Order:
         order.status = OrderStatus.PAID
         order.save(update_fields=["status", "updated_at"])
 
-        # Calculate total
-        total = sum(item.quantity * item.unit_price for item in order.items.all())
+        # Calculate subtotal and apply coupon discount if present
+        subtotal = sum(item.quantity * item.unit_price for item in order.items.all())
+        discount = Decimal("0.00")
+        if order.coupon:
+            discount = (subtotal * Decimal(order.coupon.discount_percent) / Decimal(100)).quantize(
+                Decimal("0.01")
+            )
+            Coupon.objects.filter(pk=order.coupon.pk).update(times_used=F("times_used") + 1)
+            order.coupon.refresh_from_db()
+
+        total = max(Decimal("0.00"), subtotal - discount)
         if payment is None:
             payment = Payment(order=order, provider="stripe")
         payment.amount = total
         payment.status = PaymentStatus.COMPLETED
-        payment.metadata = {**payment.metadata, "paid_via_action": True}
+        payment.metadata = {
+            **payment.metadata,
+            "paid_via_action": True,
+            "subtotal": str(subtotal),
+            "discount": str(discount),
+            "coupon": order.coupon.code if order.coupon else None,
+        }
         payment.save()
 
         log_audit(
@@ -162,12 +179,13 @@ def customer_has_purchased_product(customer: Customer, product: Product) -> bool
     ).exists()
 
 
-def validate_coupon_code(code: str) -> Coupon:
+def validate_coupon_code(code: str, customer: Customer | None = None) -> Coupon:
     """Valida um cupão de desconto por código:
     - Existência;
     - Ativo;
     - Janela de validade temporal (valid_from <= now <= valid_to);
-    - Limite de utilizações (times_used < max_uses).
+    - Limite de utilizações (times_used < max_uses);
+    - Regra 'uma vez por cliente' se customer for fornecido.
     """
     if not code:
         raise exceptions.ValidationError({"code": "Coupon code is required."})
@@ -187,5 +205,10 @@ def validate_coupon_code(code: str) -> Coupon:
         raise exceptions.ValidationError(
             {"code": "Coupon usage limit has been reached for this coupon."}
         )
+
+    if customer:
+        can_use, msg = coupon.can_be_used_by(customer)
+        if not can_use:
+            raise exceptions.ValidationError({"code": msg})
 
     return coupon

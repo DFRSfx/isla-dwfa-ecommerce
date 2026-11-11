@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from shop.models import (
@@ -127,11 +127,10 @@ class Command(BaseCommand):
             customer = customers[(i - 1) % len(customers)]
             status = order_statuses[(i - 1) % len(order_statuses)]
             order, _ = Order.objects.get_or_create(
-                id=i,
+                customer=customer,
+                shipping_address=f"Address for order #{i}",
                 defaults={
-                    "customer": customer,
                     "status": status,
-                    "shipping_address": f"Address for order #{i}",
                 },
             )
             created_orders.append(order)
@@ -243,6 +242,14 @@ class Command(BaseCommand):
                 code=c_data["code"],
                 defaults=c_data,
             )
+
+        # Synchronize PostgreSQL auto-increment sequence to prevent primary key collision
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT setval(pg_get_serial_sequence('shop_order', 'id'), "
+                    "COALESCE(MAX(id), 1)) FROM shop_order;"
+                )
 
         self.stdout.write(
             self.style.SUCCESS(

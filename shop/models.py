@@ -85,6 +85,13 @@ class Order(models.Model):
         on_delete=models.PROTECT,
         related_name="orders",
     )
+    coupon = models.ForeignKey(
+        "Coupon",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="orders",
+    )
     status = models.CharField(
         max_length=20,
         choices=OrderStatus.choices,
@@ -272,3 +279,14 @@ class Coupon(models.Model):
             and self.valid_from <= now <= self.valid_to
             and self.times_used < self.max_uses
         )
+
+    def can_be_used_by(self, customer):
+        """Verifica se o cupão é válido e utilizável (regra: 1 vez por cliente)."""
+        if not self.is_valid():
+            return False, "Cupão inativo, expirado ou com limite de utilizações atingido."
+        if (
+            customer
+            and customer.orders.filter(coupon=self).exclude(status=OrderStatus.CANCELLED).exists()
+        ):
+            return False, "Este cupão já foi utilizado por este cliente."
+        return True, ""
