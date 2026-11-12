@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { Product } from '@/types'
 import { formatPrice } from '@/utils/format'
 import { badgeFor, SIZES, stockState, type Size } from '@/utils/product'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 const props = defineProps<{ product: Product }>()
 const emit = defineEmits<{
@@ -30,7 +30,7 @@ function quickAdd(size: Size): void {
   >
     <div class="card__media">
       <div class="card__figure">
-        <GarmentFigure :seed="props.product.id" />
+        <ProductImage :product="props.product" variant="thumb" />
       </div>
 
       <span v-if="badge" class="card__badge micro" :class="`card__badge--${badge.tone}`">
