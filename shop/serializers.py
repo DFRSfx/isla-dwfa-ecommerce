@@ -329,6 +329,17 @@ class ReviewSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         product = attrs.get("product")
 
+        # Regra de negócio M2 (Correção M1):
+        # O produto associado a uma avaliação existente é estritamente imutável
+        if (
+            self.instance is not None
+            and "product" in attrs
+            and attrs["product"] != self.instance.product
+        ):
+            raise serializers.ValidationError(
+                {"product": "The product associated with an existing review cannot be changed."}
+            )
+
         # Validação na criação de nova avaliação
         if (
             self.instance is None

@@ -24,3 +24,8 @@ staticfiles/
 
 # override local · local override
 compose.override.yaml
+
+# AI tooling caches
+.claude/
+.impeccable/
+*.cache.json

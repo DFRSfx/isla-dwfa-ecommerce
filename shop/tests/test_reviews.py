@@ -169,6 +169,14 @@ def test_review_authorization_update_and_delete():
     assert resp_author_patch.status_code == 200
     assert resp_author_patch.json()["title"] == "Título Atualizado"
 
+    # Correção M1: Autor tenta contornar a regra de compra mudando o 'product' no PATCH -> 400
+    unpurchased_product = ProductFactory.create()
+    resp_tamper_product = author_client.patch(
+        f"/api/v1/reviews/{review.id}/", {"product": unpurchased_product.id}
+    )
+    assert resp_tamper_product.status_code == 400
+    assert "cannot be changed" in str(resp_tamper_product.json())
+
     # Gestor modera e apaga -> 204
     g_client = gestor_client()
     resp_gestor_delete = g_client.delete(f"/api/v1/reviews/{review.id}/")
