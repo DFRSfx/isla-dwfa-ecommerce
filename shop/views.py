@@ -5,12 +5,14 @@ from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from core.services import log_audit
 
 from .filters import CouponFilter, OrderFilter, ProductFilter, ReviewFilter
+from .media import clear_product_image, set_product_image
 from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
 from .permissions import (
     IsCouponManagerOrEligibleCustomer,
@@ -29,6 +31,7 @@ from .serializers import (
     OrderItemSerializer,
     OrderSerializer,
     PaymentSerializer,
+    ProductImageUploadSerializer,
     ProductSerializer,
     ReviewSerializer,
 )
@@ -67,6 +70,31 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Product.objects.select_related("category")
+
+    @extend_schema(
+        request={"multipart/form-data": ProductImageUploadSerializer},
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Invalid image")},
+        description=(
+            "Uploads (or replaces) the product image. JPEG/PNG up to 5 MB; the server "
+            "stores the original and generates WebP derivatives (1200px detail, 400px thumb)."
+        ),
+    )
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def image(self, request, pk=None):
+        product = self.get_object()
+        upload = ProductImageUploadSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        set_product_image(product, upload.validated_data["image"])
+        log_audit("product.image_updated", "product", product.pk, user=request.user)
+        return Response(self.get_serializer(product).data)
+
+    @extend_schema(request=None, responses={200: ProductSerializer})
+    @image.mapping.delete
+    def delete_image(self, request, pk=None):
+        product = self.get_object()
+        clear_product_image(product)
+        log_audit("product.image_deleted", "product", product.pk, user=request.user)
+        return Response(self.get_serializer(product).data)
 
 
 class CustomerViewSet(viewsets.ModelViewSet):
