@@ -55,7 +55,7 @@ describe('router guard (sessão ao recarregar a página)', () => {
       ),
     )
     const { get } = await import('@/api/client')
-    await expect(get('/api/v1/orders/')).rejects.toThrow()
+    await expect(get('/api/v1/orders/')).rejects.toThrow('Token expired')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
 
     expect(router.currentRoute.value.query.next).toBe('/orders')
@@ -68,9 +68,9 @@ describe('router guard (sessão ao recarregar a página)', () => {
     await router.push('/orders')
     await router.push('/products')
 
-    vi.stubGlobal('fetch', vi.fn<(...args: unknown[]) => Promise<unknown>>(() => reply(401)))
+    vi.stubGlobal('fetch', vi.fn<(...args: unknown[]) => Promise<unknown>>(() => reply(401, { detail: 'Not authenticated' })))
     const { get } = await import('@/api/client')
-    await expect(get('/api/v1/products/')).rejects.toThrow()
+    await expect(get('/api/v1/products/')).rejects.toThrow('Not authenticated')
 
     expect(router.currentRoute.value.name).toBe('products')
   })
