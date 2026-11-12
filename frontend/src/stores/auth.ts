@@ -149,6 +149,7 @@ export const useAuth = defineStore('auth', () => {
     logout,
     refreshAccess,
     init,
+    bootstrap: init,
   }
 })
 

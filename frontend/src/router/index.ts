@@ -1,7 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import 'vue-router'
 import ProductsView from '@/views/ProductsView.vue'
 import { useAuth } from '@/stores/auth'
 import { getLenis } from '@/utils/motion'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+    role?: 'gestores'
+  }
+}
 
 const HEADER_OFFSET = -80
 /** Matches the out-in page transition so the target exists before scrolling. */
@@ -91,6 +99,11 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login', query: { next: to.fullPath } }
+  }
+
+  // Escala M2: proteção baseada em papéis para backoffice/gestores
+  if (to.meta.role === 'gestores' && !auth.isGestor) {
+    return { name: 'products' }
   }
   // Already signed in: /login goes straight to where the user was heading.
   if (to.name === 'login' && auth.isLoggedIn) {

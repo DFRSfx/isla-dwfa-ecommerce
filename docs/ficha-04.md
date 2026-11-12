@@ -5,7 +5,7 @@
 **Pergunta:** *O guard `beforeEach` impede um utilizador sem sessão de ver `/orders`. Um utilizador curioso abre as DevTools e remove o guard (ou chama a API com `curl`). O que vê? Expliquem o que protege de facto os dados e porque é que o guard existe na mesma.*
 
 **Resposta:**  
-Se o utilizador contornar o guard no browser ou invocar a API diretamente via `curl`, não obtém quaisquer dados das encomendas, recebendo antes uma resposta HTTP `401 Unauthorized` da API. O frontend corre em ambiente não confiável (o browser do utilizador); quem protege de facto a integridade e privacidade dos dados é o backend Django através do middleware de autenticação JWT, da permissão padrão `IsAuthenticated` e do filtro `get_queryset(customer__user=request.user)`. O `beforeEach` existe exclusivamente por razões de **UX (User Experience)**: previne o carregamento inútil de ecrãs que iriam falhar de imediato e encaminha o utilizador diretamente para o fluxo de login preservando a rota pretendida no parâmetro `?next=`.
+Se o utilizador remover o guard nas DevTools ou invocar a API diretamente via `curl`, o endpoint `/orders/` continua a responder invariavelmente `401 Unauthorized` e a tentativa de aceder a uma encomenda de outro cliente devolve `404 Not Found` (proteção anti-IDOR da API). O guard protege apenas o ecrã no cliente, não os dados: o frontend corre num ambiente não confiável e a autorização vive integralmente no backend Django (`IsAuthenticated` + `get_queryset`). O guard existe na mesma por razões de **UX**: poupa ao utilizador um ecrã de 401 que falharia de imediato e encaminha-o de forma fluida para o login preservando o destino em `?next=`.
 
 ---
 
