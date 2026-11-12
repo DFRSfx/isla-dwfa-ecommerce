@@ -1,7 +1,9 @@
+import pytest
 from rest_framework.exceptions import AuthenticationFailed, ValidationError
-from rest_framework.test import APIRequestFactory
+from rest_framework.test import APIClient, APIRequestFactory
 
 from core.exceptions import problem_details_exception_handler
+from shop.factories import CustomerFactory, ProductFactory
 
 
 def test_rfc9457_formats_validation_error():
@@ -76,3 +78,40 @@ def test_rfc9457_non_validation_error_has_no_invalid_params():
     response = problem_details_exception_handler(exc, {"request": request})
 
     assert "invalid_params" not in response.data
+
+
+@pytest.mark.django_db
+def test_rfc9457_real_api_response_is_problem_json_with_item_field_names():
+    """
+    Through the full DRF stack (renderer included), not just the handler: the
+    Content-Type must survive rendering and nested item errors keep their index.
+    """
+    customer = CustomerFactory()
+    client = APIClient()
+    client.force_authenticate(user=customer.user)
+    ok = ProductFactory(stock=10)
+    short = ProductFactory(stock=2)
+
+    response = client.post(
+        "/api/v1/orders/",
+        {
+            "shipping_address": "Rua A, 1",
+            "items": [{"product": ok.id, "quantity": 1}, {"product": short.id, "quantity": 5}],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert response["Content-Type"] == "application/problem+json"
+    body = response.json()
+    assert body["status"] == 400
+    assert {"name": "items[1].quantity", "reason": "Only 2 in stock."} in body["invalid_params"]
+
+
+@pytest.mark.django_db
+def test_rfc9457_real_404_is_problem_json():
+    response = APIClient().get("/api/v1/products/999999/")
+
+    assert response.status_code == 404
+    assert response["Content-Type"] == "application/problem+json"
+    assert response.json()["instance"] == "/api/v1/products/999999/"

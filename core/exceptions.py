@@ -10,11 +10,17 @@ def _flatten_errors(name, value):
     ``{"items": [{}, {"quantity": ["Only 3 in stock."]}]}`` becomes
     ``[{"name": "items[1].quantity", "reason": "Only 3 in stock."}]``: nested
     serializers get dotted names, list positions get ``[i]``, and the empty
-    dicts DRF emits for valid list items are dropped.
+    dicts DRF emits for valid list items are dropped. Recent DRF reports
+    ``many=True`` errors as ``{1: {...}}`` (only the failing positions); integer
+    keys get the same ``[i]`` form as list positions.
     """
     if isinstance(value, dict):
         return [
-            param for key, sub in value.items() for param in _flatten_errors(f"{name}.{key}", sub)
+            param
+            for key, sub in value.items()
+            for param in _flatten_errors(
+                f"{name}[{key}]" if isinstance(key, int) else f"{name}.{key}", sub
+            )
         ]
     if isinstance(value, (list, tuple)):
         if any(isinstance(v, (dict, list, tuple)) for v in value):
@@ -82,5 +88,8 @@ def problem_details_exception_handler(exc, context):
         problem["detail"] = str(data)
 
     response.data = problem
+    # DRF writes Content-Type from `response.content_type` when the response is rendered,
+    # overwriting a header set here; set both so the media type survives rendering.
+    response.content_type = "application/problem+json"
     response["Content-Type"] = "application/problem+json"
     return response
