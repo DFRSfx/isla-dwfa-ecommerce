@@ -3,6 +3,7 @@ import 'vue-router'
 import ProductsView from '@/views/ProductsView.vue'
 import { onSessionExpired, useAuth } from '@/stores/auth'
 import { getLenis } from '@/utils/motion'
+import { installPageMorph, morphActive } from '@/utils/pageMorph'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -24,7 +25,8 @@ const router = createRouter({
   async scrollBehavior(to, from, savedPosition) {
     // Query-only changes (filters, pagination) keep the scroll position; views handle it.
     if (to.path === from.path && to.hash === from.hash) return false
-    if (to.path !== from.path) await wait(PAGE_TRANSITION_MS)
+    // Na transição partilhada card → detalhe não há out-in: o scroll repõe-se já.
+    if (to.path !== from.path && !morphActive.value) await wait(PAGE_TRANSITION_MS)
 
     const lenis = getLenis()
     if (to.hash) {
@@ -113,6 +115,8 @@ router.beforeEach(async (to) => {
       : { name: 'orders' }
   }
 })
+
+installPageMorph(router)
 
 // The refresh token was rejected mid-session: a protected screen goes to /login and comes
 // back afterwards via ?next. Public screens (catalogue) stay where they are. On boot the

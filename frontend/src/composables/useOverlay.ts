@@ -1,5 +1,5 @@
 import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue'
-import { getLenis } from '@/utils/motion'
+import { setScrollLocked } from '@/utils/motion'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -15,7 +15,7 @@ function lockScroll(): void {
   savedPaddingRight = root.style.paddingRight
   root.style.overflow = 'hidden'
   if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`
-  getLenis()?.stop()
+  setScrollLocked(true)
 }
 
 function unlockScroll(): void {
@@ -25,7 +25,7 @@ function unlockScroll(): void {
   const root = document.documentElement
   root.style.overflow = ''
   root.style.paddingRight = savedPaddingRight
-  getLenis()?.start()
+  setScrollLocked(false)
 }
 
 /**
