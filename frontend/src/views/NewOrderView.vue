@@ -168,12 +168,16 @@ function firstMessage(value: unknown): string | null {
   return null
 }
 
-/** Maps `items: [{}, { quantity: [...] }]` back to the products that were sent, by position. */
+/**
+ * Maps item errors back to the products that were sent, by position. DRF sends
+ * `items: { "1": { quantity: [...] } }` (only failing positions); a list
+ * (`[{}, { quantity: [...] }]`) is accepted too.
+ */
 function collectItemErrors(sent: { product: number }[], problemItems: unknown): Record<number, string> {
   const found: Record<number, string> = {}
-  if (!Array.isArray(problemItems)) return found
-  problemItems.forEach((entry: unknown, i) => {
-    const productId = sent[i]?.product
+  if (typeof problemItems !== 'object' || problemItems === null) return found
+  Object.entries(problemItems).forEach(([position, entry]: [string, unknown]) => {
+    const productId = sent[Number(position)]?.product
     if (productId === undefined || typeof entry !== 'object' || entry === null) return
     const fields = entry as Record<string, unknown>
     const message = firstMessage(fields.quantity) ?? firstMessage(fields.product)

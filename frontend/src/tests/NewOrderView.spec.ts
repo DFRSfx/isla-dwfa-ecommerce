@@ -104,7 +104,8 @@ describe('NewOrderView', () => {
         title: 'Bad Request',
         status: 400,
         detail: 'One or more validation errors occurred.',
-        items: [{}, { quantity: ['Only 3 in stock.'] }],
+        // Real DRF shape: only the failing position, keyed by index.
+        items: { '1': { quantity: ['Only 3 in stock.'] } },
       }),
     )
 
