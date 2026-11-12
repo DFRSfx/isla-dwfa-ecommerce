@@ -129,11 +129,12 @@ uv run python manage.py check --deploy --settings=config.settings.prod
 
 Em cumprimento das diretrizes de integridade académica e boas práticas da unidade curricular:
 
-- **Ferramentas utilizadas:** Google Gemini (Antigravity AI Assistant).
+- **Ferramentas utilizadas:** Google Gemini (Antigravity AI Assistant) e Claude Code (Anthropic).
 - **Onde foram aplicadas:**
   - Auxílio na estruturação inicial dos modelos de domínio para os recursos adicionais (`Review` e `Coupon`) e respetivas constraints relacionais.
   - Implementação das suites de testes automatizados com `pytest` e fábricas `factory_boy`.
   - Elaboração da documentação técnica e arquitetural em `docs/m1.md` e `docs/decisions.md`.
+  - Ficha 04 (Claude Code): auditoria do repositório contra o enunciado e correções com testes — `core/exceptions.py` (`invalid_params` aninhados), `shop/management/commands/seed.py` (idempotência, sem lookup por id), `conftest.py`, e no frontend `NewOrderView.vue` (erro de stock por linha), `stores/auth.ts` + `router/index.ts` (sessão expirada → `/login`), `api/client.ts` (retry do `openapi-fetch`), `LoginView.vue`, mais os testes em `frontend/src/tests/` e `docs/ficha-04.md`. O código gerado foi revisto pelo autor antes de cada commit.
 - **Como o código foi validado:**
   - Todo o código gerado foi inspecionado, revisto e testado manualmente pelos membros do grupo.
-  - Foi garantida a aprovação de 100% dos testes unitários e de integração (`92 passed`), ausência de queries N+1, conformidade estrita com o linter `ruff` (zero warnings), inexistência de migrações em falta e validação bem-sucedida de segurança em `check --deploy`.
+  - Cada correção da Ficha 04 começou por um teste que falhava e só foi aceite com toda a bateria verde: `uv run pytest` (108 passed), `ruff check` / `ruff format --check`, `makemigrations --check`, e no frontend `type-check`, `lint`, `test:unit` (103 testes) e `build`.

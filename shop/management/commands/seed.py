@@ -23,6 +23,27 @@ from shop.models import (
 User = get_user_model()
 
 
+def _seed_payment(order, status, provider, transaction_id, metadata):
+    """
+    One payment per order, for the order's real total, keyed by a stable transaction id.
+
+    Re-running the seed updates it in place; a payment left on this order by an older
+    seed under another transaction id is replaced (OneToOne on order, unique txn id).
+    """
+    amount = sum((i.quantity * i.unit_price for i in order.items.all()), Decimal("0.00"))
+    Payment.objects.filter(order=order).exclude(transaction_id=transaction_id).delete()
+    Payment.objects.update_or_create(
+        transaction_id=transaction_id,
+        defaults={
+            "order": order,
+            "amount": amount,
+            "status": status,
+            "provider": provider,
+            "metadata": metadata,
+        },
+    )
+
+
 class Command(BaseCommand):
     help = (
         "Seed database with idempotent sample data for shop (including gestor and member resources)"
@@ -208,15 +229,12 @@ class Command(BaseCommand):
                 if order.status in (OrderStatus.PAID, OrderStatus.SHIPPED)
                 else PaymentStatus.PENDING
             )
-            Payment.objects.get_or_create(
-                order=order,
-                defaults={
-                    "amount": Decimal("49.99"),
-                    "status": pay_status,
-                    "provider": "multibanco",
-                    "transaction_id": f"txn_ana_{idx:05d}",
-                    "metadata": {"seeded": True, "user": "ana"},
-                },
+            _seed_payment(
+                order,
+                pay_status,
+                "multibanco",
+                f"txn_ana_{idx:05d}",
+                {"seeded": True, "user": "ana"},
             )
 
         # Additional orders across other customers
@@ -229,10 +247,9 @@ class Command(BaseCommand):
         for i in range(1, num_orders + 1):
             customer = customers[1 + ((i - 1) % (len(customers) - 1))]
             status = order_statuses[(i - 1) % len(order_statuses)]
-            order = (
-                Order.objects.filter(shipping_address=f"Address for order #{i}").first()
-                or Order.objects.filter(id=i).first()
-            )
+            # Looked up by its natural key only: a lookup by id=i would grab whatever order
+            # owns that id (e.g. one of ana's) and hand it to another customer.
+            order = Order.objects.filter(shipping_address=f"Address for order #{i}").first()
             if not order:
                 order = Order.objects.create(
                     customer=customer,
@@ -267,15 +284,12 @@ class Command(BaseCommand):
                 if order.status in (OrderStatus.PAID, OrderStatus.SHIPPED)
                 else PaymentStatus.PENDING
             )
-            Payment.objects.get_or_create(
-                order=order,
-                defaults={
-                    "amount": Decimal("49.99"),
-                    "status": payment_status,
-                    "provider": "stripe",
-                    "transaction_id": f"txn_{i:06d}",
-                    "metadata": {"seeded": True, "order_id": order.id},
-                },
+            _seed_payment(
+                order,
+                payment_status,
+                "stripe",
+                f"txn_{i:06d}",
+                {"seeded": True, "order_id": order.id},
             )
 
         # 5. Member 1 Resource: Reviews (seeded for customers with paid/shipped orders)

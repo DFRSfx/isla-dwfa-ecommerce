@@ -3,6 +3,36 @@ from http import HTTPStatus
 from rest_framework.views import exception_handler
 
 
+def _flatten_errors(name, value):
+    """
+    Turns DRF's nested error structure into flat ``invalid_params`` entries.
+
+    ``{"items": [{}, {"quantity": ["Only 3 in stock."]}]}`` becomes
+    ``[{"name": "items[1].quantity", "reason": "Only 3 in stock."}]``: nested
+    serializers get dotted names, list positions get ``[i]``, and the empty
+    dicts DRF emits for valid list items are dropped. Recent DRF reports
+    ``many=True`` errors as ``{1: {...}}`` (only the failing positions); integer
+    keys get the same ``[i]`` form as list positions.
+    """
+    if isinstance(value, dict):
+        return [
+            param
+            for key, sub in value.items()
+            for param in _flatten_errors(
+                f"{name}[{key}]" if isinstance(key, int) else f"{name}.{key}", sub
+            )
+        ]
+    if isinstance(value, (list, tuple)):
+        if any(isinstance(v, (dict, list, tuple)) for v in value):
+            return [
+                param
+                for i, sub in enumerate(value)
+                for param in _flatten_errors(f"{name}[{i}]", sub)
+            ]
+        return [{"name": name, "reason": str(msg)} for msg in value]
+    return [{"name": name, "reason": str(value)}]
+
+
 def problem_details_exception_handler(exc, context):
     """
     RFC 9457 (Problem Details for HTTP APIs) custom exception handler for DRF.
@@ -42,13 +72,9 @@ def problem_details_exception_handler(exc, context):
             problem["detail"] = "One or more validation errors occurred."
 
         for key, val in data.items():
-            if key in ("type", "title", "status", "instance", "invalid_params"):
+            if key in ("type", "title", "status", "instance", "invalid_params", "detail"):
                 continue
-            if isinstance(val, (list, tuple)):
-                for msg in val:
-                    invalid_params.append({"name": key, "reason": str(msg)})
-            else:
-                invalid_params.append({"name": key, "reason": str(val)})
+            invalid_params.extend(_flatten_errors(str(key), val))
             # Preserve original key for field-level test compatibility
             problem[key] = val
 
@@ -62,5 +88,8 @@ def problem_details_exception_handler(exc, context):
         problem["detail"] = str(data)
 
     response.data = problem
+    # DRF writes Content-Type from `response.content_type` when the response is rendered,
+    # overwriting a header set here; set both so the media type survives rendering.
+    response.content_type = "application/problem+json"
     response["Content-Type"] = "application/problem+json"
     return response

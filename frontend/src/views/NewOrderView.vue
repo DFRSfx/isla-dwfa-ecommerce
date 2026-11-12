@@ -158,6 +158,40 @@ function lineTotal(price: string, qty: number): string {
   return formatPrice(fromCents(toCents(price) * qty))
 }
 
+/* ---------- Per-line errors from the API (400 on items[i].quantity) ---------- */
+/** Keyed by product id: the API sees one line per product, the bag one per size. */
+const itemErrors = ref<Record<number, string>>({})
+
+function firstMessage(value: unknown): string | null {
+  if (Array.isArray(value) && value.length) return String(value[0])
+  if (typeof value === 'string' && value) return value
+  return null
+}
+
+/**
+ * Maps item errors back to the products that were sent, by position. DRF sends
+ * `items: { "1": { quantity: [...] } }` (only failing positions); a list
+ * (`[{}, { quantity: [...] }]`) is accepted too.
+ */
+function collectItemErrors(sent: { product: number }[], problemItems: unknown): Record<number, string> {
+  const found: Record<number, string> = {}
+  if (typeof problemItems !== 'object' || problemItems === null) return found
+  Object.entries(problemItems).forEach(([position, entry]: [string, unknown]) => {
+    const productId = sent[Number(position)]?.product
+    if (productId === undefined || typeof entry !== 'object' || entry === null) return
+    const fields = entry as Record<string, unknown>
+    const message = firstMessage(fields.quantity) ?? firstMessage(fields.product)
+    if (message) found[productId] = message
+  })
+  return found
+}
+
+function onQuantityChange(index: number, quantity: number): void {
+  const productId = cart.items[index]?.product.id
+  cart.updateQuantity(index, quantity)
+  if (productId !== undefined) delete itemErrors.value[productId]
+}
+
 /* ---------- Submit ---------- */
 const submitting = ref(false)
 const generalError = ref<string | null>(null)
@@ -178,10 +212,12 @@ async function submitOrder(): Promise<void> {
   if (cart.isEmpty) return
 
   submitting.value = true
+  itemErrors.value = {}
+  const items = orderItems()
   try {
     await post('/api/v1/orders/', {
       shipping_address: shippingAddress(),
-      items: orderItems(),
+      items,
       coupon: appliedCoupon.value?.id,
     })
     cart.clearCart()
@@ -196,6 +232,7 @@ async function submitOrder(): Promise<void> {
         appliedCoupon.value = null
         couponError.value = problemMessage(e, ['coupon'], 'Cupão inválido.')
       }
+      itemErrors.value = collectItemErrors(items, p?.items)
       generalError.value = p?.items
         ? 'Alguns artigos já não têm stock suficiente. Revê as quantidades.'
         : (p?.detail ?? p?.title ?? e.message ?? 'Não foi possível criar a encomenda.')
@@ -335,8 +372,18 @@ async function submitOrder(): Promise<void> {
                   :model-value="item.quantity"
                   :max="Math.min(item.product.stock, MAX_LINE_QTY)"
                   :label="`Quantidade de ${item.product.name}`"
-                  @update:model-value="cart.updateQuantity(index, $event)"
+                  :aria-invalid="itemErrors[item.product.id] ? 'true' : undefined"
+                  :aria-describedby="itemErrors[item.product.id] ? `co-item-${index}-err` : undefined"
+                  @update:model-value="onQuantityChange(index, $event)"
                 />
+                <span
+                  v-if="itemErrors[item.product.id]"
+                  :id="`co-item-${index}-err`"
+                  class="field__error"
+                  role="alert"
+                >
+                  {{ itemErrors[item.product.id] }}
+                </span>
               </div>
               <div class="item__end">
                 <span class="num item__total">{{ lineTotal(item.product.price, item.quantity) }}</span>
