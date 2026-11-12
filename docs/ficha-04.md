@@ -14,7 +14,7 @@ Como correr e o que está lá: [`frontend/README.md`](../frontend/README.md). De
 
 ## Requisitos → onde → prova
 
-Todos os testes correm com `npm run test:unit` (18 ficheiros, 103 testes) e `uv run pytest` (106 testes).
+Todos os testes correm com `npm run test:unit` (18 ficheiros, 103 testes) e `uv run pytest` (108 testes).
 
 ### Parte 1 — lista e detalhe
 
@@ -66,6 +66,20 @@ Feitas antes do prazo e com a tag `ficha-04` movida para o commit final:
 - O retry do `openapi-fetch` reutilizava um corpo de POST já lido.
 - O seed procurava encomendas por `id=i` (podia passar encomendas da `ana` para outro cliente), falhava ao correr duas vezes e punha `49.99` fixo nos pagamentos.
 - Com `--reuse-db`, a 2.ª execução local dos testes perdia o grupo `gestores` (flush dos testes de concorrência).
+- As respostas de erro reais saíam com `Content-Type: application/json`, porque o DRF reescreve o cabeçalho ao renderizar e o teste antigo não renderizava. Agora saem com `application/problem+json`, com testes de integração via `APIClient`.
+- O DRF devolve os erros de `items` como `{"1": {...}}` (só as posições que falham), não como lista; o checkout passou a ler esse formato.
+
+## Verificação na app real (API na 8000 + SPA no Vite, depois de `manage.py seed`)
+
+| Passo da ficha | Resultado |
+|---|---|
+| `/products` e pesquisa `SKU-0000` | 40 produtos, 20 por página; `SKU-0000` → 10 |
+| `/orders` sem sessão | `/login?next=/orders` |
+| Login `ana` / `pass1234` | volta a `/orders` com "10 encomendas"; o `localStorage` só tem `refresh` |
+| Pagar uma `pending` | passa a "PAGA" e mostra "Pagamento da encomenda #… confirmado." |
+| Pagar outra vez (API) | `409`, `application/problem+json`, `detail` com o estado atual |
+| Quantidade acima do stock (o stock baixou depois de o artigo entrar no saco) | `400`; "Only 1 in stock." por baixo da quantidade dessa linha (`role="alert"`), mais o aviso no topo |
+| Consola | sem erros de JS; só os 400/409 provocados de propósito |
 
 ## Comandos (todos verdes no commit da tag)
 
