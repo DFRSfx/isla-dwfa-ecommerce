@@ -44,3 +44,35 @@ def test_rfc9457_formats_auth_failed():
     assert data["status"] == 401
     assert data["title"] == "Unauthorized"
     assert data["detail"] == "Token inválido ou expirado."
+
+
+def test_rfc9457_flattens_nested_item_errors():
+    """Nested serializer errors become dotted names, never Python reprs or empty entries."""
+    factory = APIRequestFactory()
+    request = factory.post("/api/v1/orders/")
+    exc = ValidationError(
+        {
+            "items": [{}, {"quantity": ["Only 3 in stock."]}],
+            "shipping_address": ["This field is required."],
+        }
+    )
+
+    response = problem_details_exception_handler(exc, {"request": request})
+
+    params = response.data["invalid_params"]
+    assert {"name": "items[1].quantity", "reason": "Only 3 in stock."} in params
+    assert {"name": "shipping_address", "reason": "This field is required."} in params
+    assert len(params) == 2
+    assert all("ErrorDetail" not in p["reason"] for p in params)
+    # The raw nested structure stays available for field-level lookups.
+    assert response.data["items"][1]["quantity"] == ["Only 3 in stock."]
+
+
+def test_rfc9457_non_validation_error_has_no_invalid_params():
+    factory = APIRequestFactory()
+    request = factory.get("/api/v1/orders/")
+    exc = AuthenticationFailed("Token inválido ou expirado.")
+
+    response = problem_details_exception_handler(exc, {"request": request})
+
+    assert "invalid_params" not in response.data
