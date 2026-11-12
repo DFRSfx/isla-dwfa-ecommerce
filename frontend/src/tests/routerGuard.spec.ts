@@ -89,11 +89,11 @@ describe('router guard (sessão ao recarregar a página)', () => {
     expect(router.currentRoute.value.name).toBe('orders')
   })
 
-  it('ignora um ?next externo (open redirect) e vai para o catálogo', async () => {
+  it('ignora um ?next externo (open redirect) e vai para as encomendas', async () => {
     localStorage.setItem('refresh', 'r1')
     setActivePinia(createPinia())
 
     await router.push('/login?next=//evil.example')
-    expect(router.currentRoute.value.name).toBe('products')
+    expect(router.currentRoute.value.name).toBe('orders')
   })
 })

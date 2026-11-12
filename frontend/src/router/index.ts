@@ -110,7 +110,7 @@ router.beforeEach(async (to) => {
     const next = to.query.next
     return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
       ? next
-      : { name: 'products' }
+      : { name: 'orders' }
   }
 })
 
