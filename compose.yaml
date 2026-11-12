@@ -14,3 +14,7 @@ services:
       retries: 10
 volumes:
   pgdata: {}
+  # Imagens de produto (MEDIA_ROOT); o serviço backend monta-o em /app/media quando o
+  # Dockerfile entrar · product images (MEDIA_ROOT); the backend service mounts it at
+  # /app/media once the Dockerfile lands
+  media: {}

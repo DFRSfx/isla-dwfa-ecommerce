@@ -1466,6 +1466,63 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/products/{id}/image/:
+    post:
+      operationId: v1_products_image_create
+      description: Uploads (or replaces) the product image. JPEG/PNG up to 5 MB; the
+        server stores the original and generates WebP derivatives (1200px detail,
+        400px thumb).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductImageUpload'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+        '400':
+          description: Invalid image
+    delete:
+      operationId: v1_products_image_destroy
+      description: |-
+        Endpoint for products with filtering, search, ordering, and pagination.
+        Avoids N+1 queries by selecting related category.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this product.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
   /api/v1/reviews/:
     get:
       operationId: v1_reviews_list
@@ -2407,6 +2464,21 @@ components:
           minimum: 0
         is_active:
           type: boolean
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        image_webp_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        image_thumb_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2525,6 +2597,21 @@ components:
           minimum: 0
         is_active:
           type: boolean
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        image_webp_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        image_thumb_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2538,9 +2625,22 @@ components:
       - category_name
       - created_at
       - id
+      - image_thumb_url
+      - image_url
+      - image_webp_url
       - name
       - price
       - updated_at
+    ProductImageUpload:
+      type: object
+      description: Upload multipart; tipo/tamanho validados em shop/media.py · validated
+        in shop/media.py.
+      properties:
+        image:
+          type: string
+          format: uri
+      required:
+      - image
     Review:
       type: object
       properties:

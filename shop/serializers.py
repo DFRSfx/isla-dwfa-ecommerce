@@ -46,8 +46,21 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ["id", "name", "slug", "description", "product_count"]
 
 
+def _absolute_media_url(serializer: serializers.Serializer, file) -> str | None:
+    """URL absoluta de um ficheiro, ou None · absolute URL of a file, or None."""
+    if not file:
+        return None
+    request = serializer.context.get("request")
+    return request.build_absolute_uri(file.url) if request else file.url
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
+    # Só leitura: as imagens entram por POST /products/{id}/image/ (gestores), nunca aqui
+    # Read-only: images arrive via POST /products/{id}/image/ (gestores), never here
+    image_url = serializers.SerializerMethodField()
+    image_webp_url = serializers.SerializerMethodField()
+    image_thumb_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -62,12 +75,27 @@ class ProductSerializer(serializers.ModelSerializer):
             "price",
             "stock",
             "is_active",
+            "image_url",
+            "image_webp_url",
+            "image_thumb_url",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "category_name", "created_at", "updated_at"]
         # Gerados pelo servidor quando omitidos · generated server-side when omitted
         extra_kwargs = {"slug": {"required": False}, "sku": {"required": False}}
+
+    @extend_schema_field(serializers.URLField(allow_null=True))
+    def get_image_url(self, obj) -> str | None:
+        return _absolute_media_url(self, obj.image)
+
+    @extend_schema_field(serializers.URLField(allow_null=True))
+    def get_image_webp_url(self, obj) -> str | None:
+        return _absolute_media_url(self, obj.image_webp)
+
+    @extend_schema_field(serializers.URLField(allow_null=True))
+    def get_image_thumb_url(self, obj) -> str | None:
+        return _absolute_media_url(self, obj.image_thumb)
 
     def create(self, validated_data):
         if not validated_data.get("slug"):
@@ -89,6 +117,12 @@ class ProductSerializer(serializers.ModelSerializer):
         if value < 0:
             raise serializers.ValidationError("Stock cannot be negative.")
         return value
+
+
+class ProductImageUploadSerializer(serializers.Serializer):
+    """Upload multipart; tipo/tamanho validados em shop/media.py · validated in shop/media.py."""
+
+    image = serializers.FileField()
 
 
 class CustomerSerializer(serializers.ModelSerializer):

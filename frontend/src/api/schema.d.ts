@@ -501,6 +501,27 @@ export interface paths {
         patch: operations["v1_products_partial_update"];
         trace?: never;
     };
+    "/api/v1/products/{id}/image/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Uploads (or replaces) the product image. JPEG/PNG up to 5 MB; the server stores the original and generates WebP derivatives (1200px detail, 400px thumb). */
+        post: operations["v1_products_image_create"];
+        /**
+         * @description Endpoint for products with filtering, search, ordering, and pagination.
+         *     Avoids N+1 queries by selecting related category.
+         */
+        delete: operations["v1_products_image_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/": {
         parameters: {
             query?: never;
@@ -907,6 +928,12 @@ export interface components {
             price?: string;
             stock?: number;
             is_active?: boolean;
+            /** Format: uri */
+            readonly image_url?: string | null;
+            /** Format: uri */
+            readonly image_webp_url?: string | null;
+            /** Format: uri */
+            readonly image_thumb_url?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -958,10 +985,21 @@ export interface components {
             price: string;
             stock?: number;
             is_active?: boolean;
+            /** Format: uri */
+            readonly image_url: string | null;
+            /** Format: uri */
+            readonly image_webp_url: string | null;
+            /** Format: uri */
+            readonly image_thumb_url: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description Upload multipart; tipo/tamanho validados em shop/media.py · validated in shop/media.py. */
+        ProductImageUpload: {
+            /** Format: uri */
+            image: string;
         };
         Review: {
             readonly id: number;
@@ -2180,6 +2218,61 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["PatchedProduct"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+        };
+    };
+    v1_products_image_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this product. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProductImageUpload"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Invalid image */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_products_image_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this product. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
