@@ -23,7 +23,7 @@ jobs:
           --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.test
-      SECRET_KEY: ci-only-not-a-secret
+      SECRET_KEY: ci-testing-secret-key-at-least-thirty-two-bytes-long-for-jwt-and-django!
       DATABASE_URL: postgres://dwfa:dwfa@localhost:5432/dwfa
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 

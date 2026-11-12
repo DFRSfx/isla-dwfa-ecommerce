@@ -49,7 +49,8 @@ def test_concurrent_payments_prevent_double_pay():
     assert len(results) == 1, "Exatamente uma transação deve ter sucesso"
     assert results[0] == OrderStatus.PAID
     assert len(errors) == 1, "A transação concorrente deve receber 409 Conflict"
-    assert "not pending" in str(errors[0].detail).lower()
+    assert errors[0].status_code == 409
+    assert "pending" in str(errors[0].detail).lower()
 
     # No banco de dados, o estado final tem de ser consistente
     order.refresh_from_db()
