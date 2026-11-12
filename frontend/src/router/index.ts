@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import 'vue-router'
 import ProductsView from '@/views/ProductsView.vue'
-import { useAuth } from '@/stores/auth'
+import { onSessionExpired, useAuth } from '@/stores/auth'
 import { getLenis } from '@/utils/motion'
 
 declare module 'vue-router' {
@@ -111,6 +111,16 @@ router.beforeEach(async (to) => {
     return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
       ? next
       : { name: 'products' }
+  }
+})
+
+// The refresh token was rejected mid-session: a protected screen goes to /login and comes
+// back afterwards via ?next. Public screens (catalogue) stay where they are. On boot the
+// current route is still START_LOCATION, so the guard above handles that case instead.
+onSessionExpired(() => {
+  const current = router.currentRoute.value
+  if (current.meta.requiresAuth) {
+    void router.push({ name: 'login', query: { next: current.fullPath } })
   }
 })
 

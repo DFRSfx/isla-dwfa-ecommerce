@@ -33,6 +33,17 @@ function clearSavedRefresh(): void {
   }
 }
 
+/**
+ * Called when the API rejects the refresh token mid-session (revoked, expired, rotated
+ * elsewhere). The router registers it to send the user to /login; keeping it a callback
+ * avoids a store → router import cycle (the router already imports the store).
+ */
+let sessionExpiredHandler: (() => void) | null = null
+
+export function onSessionExpired(handler: () => void): void {
+  sessionExpiredHandler = handler
+}
+
 export const useAuth = defineStore('auth', () => {
   const access = ref<string | null>(null)
   const refresh = ref<string | null>(getSavedRefresh())
@@ -102,7 +113,10 @@ export const useAuth = defineStore('auth', () => {
       } catch (e) {
         // Only a rejected token ends the session. A 429 (rate limit) or a network
         // error is temporary: keep the refresh token and try again later.
-        if (e instanceof ApiError && (e.status === 400 || e.status === 401)) clearSession()
+        if (e instanceof ApiError && (e.status === 400 || e.status === 401)) {
+          clearSession()
+          sessionExpiredHandler?.()
+        }
         return null
       } finally {
         refreshing = null

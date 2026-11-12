@@ -39,6 +39,42 @@ describe('router guard (sessão ao recarregar a página)', () => {
     expect(router.currentRoute.value.name).toBe('new-order')
   })
 
+  it('se a renovação do token falhar num ecrã protegido, termina a sessão e vai para o login', async () => {
+    localStorage.setItem('refresh', 'r1')
+    setActivePinia(createPinia())
+    await router.push('/orders')
+    expect(router.currentRoute.value.name).toBe('orders')
+
+    // The access token expired and the refresh token was revoked meanwhile.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<(...args: unknown[]) => Promise<unknown>>((url: unknown) =>
+        String(url).includes('/auth/token/refresh/')
+          ? reply(401, { detail: 'Token is blacklisted' })
+          : reply(401, { detail: 'Token expired' }),
+      ),
+    )
+    const { get } = await import('@/api/client')
+    await expect(get('/api/v1/orders/')).rejects.toThrow()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+
+    expect(router.currentRoute.value.query.next).toBe('/orders')
+    expect(localStorage.getItem('refresh')).toBeNull()
+  })
+
+  it('uma renovação falhada num ecrã público não muda de página', async () => {
+    localStorage.setItem('refresh', 'r1')
+    setActivePinia(createPinia())
+    await router.push('/orders')
+    await router.push('/products')
+
+    vi.stubGlobal('fetch', vi.fn<(...args: unknown[]) => Promise<unknown>>(() => reply(401)))
+    const { get } = await import('@/api/client')
+    await expect(get('/api/v1/products/')).rejects.toThrow()
+
+    expect(router.currentRoute.value.name).toBe('products')
+  })
+
   it('sem sessão, /orders/new redireciona para o login com ?next', async () => {
     await router.push('/orders/new')
     expect(router.currentRoute.value.name).toBe('login')
