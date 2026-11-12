@@ -10,6 +10,7 @@ import { formatDate, formatPrice } from '@/utils/format'
 import { SIZES, stockState, type Size } from '@/utils/product'
 import type { Paginated, Product, Review } from '@/types'
 import GarmentFigure, { type GarmentView } from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import AccordionItem from '@/components/AccordionItem.vue'
 import StarRating from '@/components/StarRating.vue'
@@ -213,7 +214,9 @@ async function submitReview(): Promise<void> {
             @pointerleave="zooming = false"
           >
             <div class="gallery__figure" :style="{ transformOrigin: zoomOrigin }">
-              <GarmentFigure :seed="product.id" :view="view" />
+              <!-- A foto é a vista frontal; costas/detalhe continuam procedurais · the photo is the front view -->
+              <ProductImage v-if="view === 'front'" :product="product" />
+              <GarmentFigure v-else :seed="product.id" :view="view" />
             </div>
           </div>
           <div class="gallery__thumbs" role="tablist" aria-label="Vistas do artigo">
@@ -226,7 +229,10 @@ async function submitReview(): Promise<void> {
               :aria-selected="view === v.id"
               @click="view = v.id"
             >
-              <span class="gallery__thumb-img"><GarmentFigure :seed="product.id" :view="v.id" /></span>
+              <span class="gallery__thumb-img">
+                <ProductImage v-if="v.id === 'front'" :product="product" variant="thumb" />
+                <GarmentFigure v-else :seed="product.id" :view="v.id" />
+              </span>
               <span class="gallery__thumb-label kicker">{{ v.label }}</span>
             </button>
           </div>

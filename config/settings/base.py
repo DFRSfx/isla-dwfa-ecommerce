@@ -107,6 +107,12 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Ficheiros enviados (imagens de produto); em dev servidos pelo Django (config/urls.py),
+# em produção pelo proxy/CDN · uploaded files (product images); served by Django in dev
+# (config/urls.py), by the proxy/CDN in production
+MEDIA_URL = "media/"
+MEDIA_ROOT = env.path("MEDIA_ROOT", default=BASE_DIR / "media")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {

@@ -16,6 +16,7 @@ dist/
 *.sqlite3
 pgdata/
 staticfiles/
+media/
 
 # Editores · editors
 .vscode/

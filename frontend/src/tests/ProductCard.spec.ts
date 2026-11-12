@@ -15,6 +15,9 @@ describe('ProductCard', () => {
     is_active: true,
     created_at: '2026-11-09T10:00:00Z',
     updated_at: '2026-11-09T10:00:00Z',
+    image_url: null,
+    image_webp_url: null,
+    image_thumb_url: null,
   }
 
   it('escapa HTML no nome renderizando como texto', () => {
