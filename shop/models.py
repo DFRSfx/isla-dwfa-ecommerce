@@ -29,6 +29,13 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    # Imagem de produto: o original enviado pelo gestor e duas derivadas WebP geradas
+    # pelo servidor (shop/media.py); nunca escritas diretamente pela API
+    # Product image: the gestor's original upload plus two server-generated WebP
+    # derivatives (shop/media.py); never written directly through the API
+    image = models.ImageField(upload_to="products/%Y/%m/", null=True, blank=True)
+    image_webp = models.ImageField(upload_to="products/%Y/%m/webp/", null=True, blank=True)
+    image_thumb = models.ImageField(upload_to="products/%Y/%m/thumbs/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
