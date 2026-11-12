@@ -7,16 +7,28 @@ export function useFetch<T>(load: () => Promise<T>) {
   const data = ref<T | null>(null) as Ref<T | null>
   const status = ref<FetchStatus>('idle')
   const error = ref<string | null>(null)
+  /** HTTP status of the last failure (null for network errors). */
+  const errorStatus = ref<number | null>(null)
+
+  // Only the latest request may write state, so a slow earlier response never
+  // overwrites a newer one when inputs change quickly (search, filters).
+  let latest = 0
 
   async function run() {
+    const id = ++latest
     status.value = 'loading'
     error.value = null
+    errorStatus.value = null
     try {
-      data.value = await load()
+      const result = await load()
+      if (id !== latest) return
+      data.value = result
       status.value = 'ok'
     } catch (e) {
+      if (id !== latest) return
       status.value = 'error'
       error.value = e instanceof ApiError ? e.message : 'Network error'
+      errorStatus.value = e instanceof ApiError ? e.status : null
     }
   }
 
@@ -24,5 +36,5 @@ export function useFetch<T>(load: () => Promise<T>) {
     void run()
   })
 
-  return { data, status, error, reload: run }
+  return { data, status, error, errorStatus, reload: run }
 }

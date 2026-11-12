@@ -1,122 +1,116 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { RouterView } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { initSmoothScroll } from '@/utils/motion'
+import SiteHeader from '@/components/SiteHeader.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
+import CartDrawer from '@/components/CartDrawer.vue'
+import SizeGuideModal from '@/components/SizeGuideModal.vue'
+import ToastHost from '@/components/ToastHost.vue'
 
 const auth = useAuth()
-const router = useRouter()
+const authReady = ref(false)
+const sizeGuideOpen = ref(false)
 
 onMounted(async () => {
-  await auth.init()
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    try {
+      initSmoothScroll()
+    } catch {
+      // Fallback in headless / unit tests
+    }
+  }
+  try {
+    await auth.init()
+  } finally {
+    authReady.value = true
+  }
 })
-
-async function handleLogout() {
-  await auth.logout()
-  router.push({ name: 'login' })
-}
 </script>
 
 <template>
-  <div class="app-layout">
-    <header class="navbar">
-      <div class="nav-container">
-        <h1 class="logo">
-          <RouterLink :to="{ name: 'products' }">ISLA E-Commerce</RouterLink>
-        </h1>
-        <nav class="nav-links">
-          <RouterLink :to="{ name: 'products' }">Loja</RouterLink>
-          <a href="/runway.html" target="_blank" rel="noopener" class="nav-extra">Runway 3D ↗</a>
-          <a href="/clothing-rail.html" target="_blank" rel="noopener" class="nav-extra">Calha 3D ↗</a>
-          <template v-if="auth.isLoggedIn">
-            <RouterLink :to="{ name: 'orders' }">As Minhas Encomendas</RouterLink>
-            <span class="user-greeting">Olá, {{ auth.user?.username }}</span>
-            <button class="btn-logout" @click="handleLogout">Sair</button>
-          </template>
-          <template v-else>
-            <RouterLink :to="{ name: 'orders' }">Encomendas</RouterLink>
-            <RouterLink :to="{ name: 'login' }">Entrar</RouterLink>
-          </template>
-        </nav>
-      </div>
-    </header>
+  <div class="app">
+    <a href="#main" class="skip-link">Saltar para o conteúdo</a>
 
-    <main class="main-content">
-      <RouterView />
+    <div class="announcement micro" role="note">
+      <span>Entrega gratuita em encomendas superiores a 75€</span>
+      <span class="announcement__extra" aria-hidden="true">·</span>
+      <span class="announcement__extra">Utiliza o cupão BEMVINDO10</span>
+    </div>
+
+    <SiteHeader :auth-ready="authReady" />
+
+    <main id="main" class="main" tabindex="-1">
+      <RouterView v-slot="{ Component, route }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
     </main>
+
+    <SiteFooter @open-size-guide="sizeGuideOpen = true" />
+
+    <CartDrawer />
+    <SizeGuideModal :open="sizeGuideOpen" @close="sizeGuideOpen = false" />
+    <ToastHost />
   </div>
 </template>
 
 <style scoped>
-.app-layout {
-  min-height: 100vh;
+.app {
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
 }
-.navbar {
-  background: white;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+.skip-link {
+  position: absolute;
+  left: var(--s-4);
+  top: -100px;
+  z-index: 100;
+  padding: var(--s-2) var(--s-4);
+  background: var(--c-ink);
+  color: var(--c-on-ink);
+  border-radius: var(--r-md);
 }
-.nav-container {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1rem 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.skip-link:focus {
+  top: var(--s-2);
+  color: var(--c-on-ink);
 }
-.logo a {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1e293b;
-  text-decoration: none;
-}
-.nav-links {
+.announcement {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  justify-content: center;
+  gap: var(--s-3);
+  min-height: 32px;
+  padding: var(--s-2) var(--gutter);
+  background: var(--c-ink);
+  color: var(--c-on-ink);
+  text-align: center;
 }
-.nav-links a {
-  color: #475569;
-  text-decoration: none;
-  font-weight: 500;
+@media (max-width: 640px) {
+  .announcement__extra {
+    display: none;
+  }
 }
-.nav-links a.router-link-active {
-  color: #2563eb;
-  font-weight: 600;
-}
-.nav-extra {
-  font-size: 0.85rem;
-  padding: 0.25rem 0.6rem;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  color: #334155;
-  transition: all 0.15s ease;
-}
-.nav-extra:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-.user-greeting {
-  font-size: 0.9rem;
-  color: #64748b;
-}
-.btn-logout {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  padding: 0.4rem 0.8rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-.btn-logout:hover {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #fca5a5;
-}
-.main-content {
+.main {
   flex: 1;
-  background: #f8fafc;
+}
+.main:focus {
+  outline: none;
+}
+
+.page-enter-active,
+.page-leave-active {
+  transition:
+    opacity var(--d-base) var(--ease-std),
+    transform var(--d-base) var(--ease-std);
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-leave-to {
+  opacity: 0;
 }
 </style>

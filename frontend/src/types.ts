@@ -13,6 +13,7 @@ export type Order = components['schemas']['Order'] & {
 export type OrderItem = components['schemas']['OrderItem']
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'cancelled'
 export type Payment = components['schemas']['Payment']
+export type Review = components['schemas']['Review']
 export type Me = components['schemas']['Me']
 
 export interface OrderTrackingStep {

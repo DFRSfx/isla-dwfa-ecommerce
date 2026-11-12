@@ -33,4 +33,25 @@ describe('ProductCard', () => {
     expect(wrapper.emitted('select')).toBeTruthy()
     expect(wrapper.emitted('select')![0]).toEqual([42])
   })
+
+  it('mostra um único badge, com prioridade para stock baixo sobre novo', () => {
+    const wrapper = mount(ProductCard, { props: { product: dummyProduct } })
+    const badges = wrapper.findAll('.card__badge')
+    expect(badges).toHaveLength(1)
+    expect(badges[0]!.text()).toBe('Últimas unidades')
+  })
+
+  it('mostra Esgotado e esconde a adição rápida quando stock = 0', () => {
+    const wrapper = mount(ProductCard, { props: { product: { ...dummyProduct, stock: 0 } } })
+    expect(wrapper.find('.card__badge').text()).toBe('Esgotado')
+    expect(wrapper.find('.card__quick').exists()).toBe(false)
+  })
+
+  it('adição rápida emite quickAdd com o tamanho e não emite select', async () => {
+    const wrapper = mount(ProductCard, { props: { product: dummyProduct } })
+    const sizeL = wrapper.findAll('.card__size').find((b) => b.text() === 'L')!
+    await sizeL.trigger('click')
+    expect(wrapper.emitted('quickAdd')![0]).toEqual([dummyProduct, 'L'])
+    expect(wrapper.emitted('select')).toBeFalsy()
+  })
 })

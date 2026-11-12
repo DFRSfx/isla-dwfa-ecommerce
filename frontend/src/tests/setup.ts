@@ -30,3 +30,20 @@ try {
 } catch {
   // Ignore in environments where globalThis.localStorage is non-configurable
 }
+
+// jsdom has no matchMedia; GSAP ScrollTrigger (imported via utils/motion) calls it on load.
+if (typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string): MediaQueryList => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  })
+}

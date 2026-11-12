@@ -1,41 +1,52 @@
 <script setup lang="ts">
 import type { OrderStatus } from '@/types'
 
-defineProps<{ status: OrderStatus }>()
+withDefaults(
+  defineProps<{
+    status: OrderStatus
+    labels?: Record<OrderStatus, string>
+  }>(),
+  {
+    labels: () => ({
+      pending: 'Pending',
+      paid: 'Paid',
+      shipped: 'Shipped',
+      cancelled: 'Cancelled',
+    }),
+  },
+)
 </script>
 
 <template>
-  <span class="badge" :class="status">
-    <template v-if="status === 'pending'">Pending</template>
-    <template v-else-if="status === 'paid'">Paid</template>
-    <template v-else-if="status === 'shipped'">Shipped</template>
-    <template v-else-if="status === 'cancelled'">Cancelled</template>
-  </span>
+  <span class="badge" :class="status">{{ labels[status] }}</span>
 </template>
 
 <style scoped>
 .badge {
   display: inline-block;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.85rem;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+  font-size: 10px;
+  line-height: 14px;
   font-weight: 600;
-  border-radius: 9999px;
-  text-transform: capitalize;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 .badge.pending {
-  background-color: #fef3c7;
-  color: #92400e;
+  background-color: var(--c-amber-tint);
+  color: var(--c-amber);
 }
 .badge.paid {
-  background-color: #dbeafe;
-  color: #1e40af;
+  background-color: var(--c-cobalt-tint);
+  color: var(--c-cobalt);
 }
 .badge.shipped {
-  background-color: #d1fae5;
-  color: #065f46;
+  background-color: var(--c-ink);
+  color: var(--c-on-ink);
 }
 .badge.cancelled {
-  background-color: #fee2e2;
-  color: #991b1b;
+  background-color: var(--c-ruby-tint);
+  color: var(--c-ruby);
 }
 </style>

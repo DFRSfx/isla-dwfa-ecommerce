@@ -1,257 +1,393 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { get } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
 import { useDebounce } from '@/composables/useDebounce'
-import ProductCard from '@/components/ProductCard.vue'
-import CategoryFilter from '@/components/CategoryFilter.vue'
-import ClothingRailHero from '@/components/ClothingRailHero.vue'
+import { useBagActions } from '@/composables/useBagActions'
+import { scrollToTarget } from '@/utils/motion'
+import type { Size } from '@/utils/product'
 import type { Paginated, Product } from '@/types'
-import type { RailGarment } from '@/types/clothingRail'
+import ValueProps from '@/components/ValueProps.vue'
+import CategoryChips from '@/components/CategoryChips.vue'
+import SortSelect, { type SortOption } from '@/components/SortSelect.vue'
+import ProductCard from '@/components/ProductCard.vue'
+import ProductCardSkeleton from '@/components/ProductCardSkeleton.vue'
 
-const featuredGarments: RailGarment[] = [
-  {
-    id: '1',
-    name: 'ISLA Minimal Oversized Tee',
-    kind: 'tee',
-    color: '#0f172a',
-    tag: '35 €',
-    description: '100% algodão biológico 240 GSM com corte descontraído.',
-    details: ['100% Algodão Orgânico', '240 GSM Heavyweight', 'Corte Loose Fit', 'Produzido em Portugal'],
-  },
-  {
-    id: '2',
-    name: 'Merino Knit Crewneck',
-    kind: 'knit',
-    color: '#334155',
-    tag: '85 €',
-    description: 'Malha fina de lã merino premium, respirável e confortável.',
-    details: ['100% Lã Merino', 'Costuras reforçadas', 'Toque ultra-suave'],
-  },
-  {
-    id: '3',
-    name: 'Heavyweight Studio Hoodie',
-    kind: 'hoodie',
-    color: '#1e293b',
-    tag: '65 €',
-    description: 'Hoodie com capuz estruturado e bolso canguru embutido.',
-    details: ['450 GSM French Terry', 'Capuz duplo estruturado', 'Sem cordões para corte minimal'],
-  },
-  {
-    id: '4',
-    name: 'Oxford Structured Shirt',
-    kind: 'shirt',
-    color: '#475569',
-    tag: '55 €',
-    description: 'Camisa clássica Oxford com colarinho abotoado e corte contemporâneo.',
-    details: ['100% Algodão Oxford', 'Botões em madrepérola', 'Lavagem pré-encolhida'],
-  },
-  {
-    id: '5',
-    name: 'Technical Shell Jacket',
-    kind: 'jacket',
-    color: '#1e3a8a',
-    tag: '120 €',
-    description: 'Casaco técnico impermeável com acabamento repelente a água DWR.',
-    details: ['Membrana 3 camadas 10k/10k', 'Fechos selados YKK Aquaguard', 'Punhos ajustáveis'],
-  },
-  {
-    id: '6',
-    name: 'Tailored Wool Coat',
-    kind: 'coat',
-    color: '#0f172a',
-    tag: '160 €',
-    description: 'Sobretudo estruturado em mistura de lã virgem e caxemira.',
-    details: ['70% Lã Virgem, 30% Caxemira', 'Forro acetinado completo', 'Bolsos interiores embutidos'],
-  },
-]
+const PAGE_SIZE = 20
 
 const route = useRoute()
 const router = useRouter()
+const bag = useBagActions()
 
-const searchInput = ref(String(route.query.search ?? ''))
-const debouncedSearch = useDebounce(searchInput, 300)
+const toolbar = ref<HTMLElement | null>(null)
 
-watch(debouncedSearch, (newVal) => {
-  const current = String(route.query.search ?? '')
-  if (newVal !== current) {
-    router.replace({
-      query: { ...route.query, search: newVal || undefined, page: undefined },
-    })
-  }
+/* ---------- URL is the single source of truth ---------- */
+function queryString(key: string): string {
+  const v = route.query[key]
+  return typeof v === 'string' ? v : ''
+}
+
+const search = computed(() => queryString('search'))
+const category = computed<number | null>(() => {
+  const n = Number(queryString('category'))
+  return Number.isInteger(n) && n > 0 ? n : null
+})
+const ordering = computed<SortOption>(() => {
+  const v = queryString('ordering')
+  return v === 'price' || v === '-price' ? v : ''
+})
+const inStock = computed(() => queryString('in_stock') === 'true')
+const page = computed(() => {
+  const n = Number(queryString('page'))
+  return Number.isInteger(n) && n > 1 ? n : 1
 })
 
-watch(
-  () => route.query.search,
-  (val) => {
-    const s = String(val ?? '')
-    if (s !== searchInput.value) {
-      searchInput.value = s
-    }
-  },
+const hasFilters = computed(
+  () => !!search.value || category.value !== null || !!ordering.value || inStock.value,
 )
 
-const search = computed(() => String(route.query.search ?? ''))
-const category = computed(() =>
-  route.query.category ? Number(route.query.category) : undefined,
-)
-const page = computed(() => Number(route.query.page ?? 1))
+function setQuery(patch: LocationQueryRaw, resetPage = true): void {
+  const next: LocationQueryRaw = { ...route.query, ...patch }
+  if (resetPage) delete next.page
+  for (const key of Object.keys(next)) {
+    if (next[key] === undefined || next[key] === null || next[key] === '') delete next[key]
+  }
+  void router.replace({ query: next, hash: route.hash })
+}
 
+/* ---------- Search with 300ms debounce ---------- */
+const searchInput = ref(search.value)
+const debouncedSearch = useDebounce(searchInput, 300)
+
+watch(debouncedSearch, (value) => {
+  const trimmed = value.trim()
+  if (trimmed !== search.value) setQuery({ search: trimmed || undefined })
+})
+watch(search, (value) => {
+  if (value !== searchInput.value.trim()) searchInput.value = value
+})
+
+/* ---------- Data ---------- */
 const { data, status, error, reload } = useFetch<Paginated<Product>>(() =>
   get('/api/v1/products/', {
-    search: search.value,
-    page: page.value,
-    category: category.value,
+    search: search.value || undefined,
+    category: category.value ?? undefined,
+    ordering: ordering.value || undefined,
+    in_stock: inStock.value ? 'true' : undefined,
+    page: page.value > 1 ? page.value : undefined,
   }),
 )
 
-function open(id: number) {
-  router.push({ name: 'product', params: { id: String(id) } })
+const totalPages = computed(() => (data.value ? Math.max(1, Math.ceil(data.value.count / PAGE_SIZE)) : 1))
+const isRefreshing = computed(() => status.value === 'loading' && data.value !== null)
+const showSkeleton = computed(() => status.value === 'loading' && data.value === null)
+
+/* ---------- Actions ---------- */
+function open(id: number): void {
+  void router.push({ name: 'product', params: { id: String(id) } })
 }
 
-function goTo(p: number) {
-  router.push({ query: { ...route.query, page: p > 1 ? p : undefined } })
+function quickAdd(product: Product, size: Size): void {
+  bag.add(product, size, 1)
+}
+
+function clearFilters(): void {
+  searchInput.value = ''
+  void router.replace({ query: {}, hash: route.hash })
+}
+
+function goTo(p: number): void {
+  setQuery({ page: p > 1 ? String(p) : undefined }, false)
+  if (toolbar.value) scrollToTarget(toolbar.value, -80)
 }
 </script>
 
 <template>
-  <div class="products-view">
-    <!-- Interactive 3D Clothing Rail Hero -->
-    <section class="hero-section">
-      <ClothingRailHero
-        eyebrow="Coleção Outono / Inverno 2026"
-        heading="Toque para rodar e inspecionar em 3D"
-        caption="Passe o cursor por cima das peças para as rodar. Clique para ver em detalhe."
-        :items="featuredGarments"
-      />
+  <div class="catalog">
+    <div class="container catalog__props">
+      <ValueProps />
+    </div>
+
+    <section id="catalogo" ref="toolbar" class="catalog__section" aria-labelledby="catalog-title">
+      <div class="toolbar">
+        <div class="container">
+          <div class="toolbar__head">
+            <h1 id="catalog-title" class="catalog__title">Catálogo</h1>
+            <p class="catalog__meta num" aria-live="polite">
+              <template v-if="data">
+                {{ data.count }} {{ data.count === 1 ? 'artigo' : 'artigos' }}
+                <span v-if="totalPages > 1"> · Página {{ page }} de {{ totalPages }}</span>
+              </template>
+            </p>
+          </div>
+
+          <CategoryChips
+            :model-value="category"
+            @update:model-value="setQuery({ category: $event === null ? undefined : String($event) })"
+          />
+
+          <div class="toolbar__row">
+            <div class="search">
+              <svg class="search__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5" />
+                <path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+              <label for="catalog-search" class="sr-only">Pesquisar produtos</label>
+              <input
+                id="catalog-search"
+                v-model="searchInput"
+                type="search"
+                class="input search__input"
+                placeholder="Pesquisar por nome ou SKU"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="toolbar__controls">
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="switch__input"
+                  :checked="inStock"
+                  @change="setQuery({ in_stock: ($event.target as HTMLInputElement).checked ? 'true' : undefined })"
+                />
+                <span class="switch__track" aria-hidden="true"><span class="switch__thumb" /></span>
+                <span class="switch__label">Apenas em stock</span>
+              </label>
+
+              <SortSelect
+                :model-value="ordering"
+                @update:model-value="setQuery({ ordering: $event || undefined })"
+              />
+
+              <button v-if="hasFilters" type="button" class="text-btn" @click="clearFilters">
+                Limpar filtros
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container catalog__results" :aria-busy="status === 'loading'">
+        <div v-if="showSkeleton" class="grid">
+          <ProductCardSkeleton v-for="n in 8" :key="n" />
+        </div>
+
+        <div v-else-if="status === 'error' && !data" class="state-block">
+          <h3>Não foi possível carregar o catálogo</h3>
+          <p>{{ error }}</p>
+          <button type="button" class="btn btn--secondary" @click="reload">Tentar novamente</button>
+        </div>
+
+        <template v-else-if="data">
+          <div v-if="status === 'error'" class="banner banner--error catalog__banner" role="alert">
+            {{ error }}
+            <button type="button" class="text-btn" @click="reload">Tentar novamente</button>
+          </div>
+
+          <div v-if="data.results.length === 0" class="state-block">
+            <h3>Nada encontrado</h3>
+            <p>Tenta outro termo ou remove filtros.</p>
+            <button v-if="hasFilters" type="button" class="btn btn--secondary" @click="clearFilters">
+              Limpar filtros
+            </button>
+          </div>
+
+          <div v-else class="grid" :class="{ 'is-refreshing': isRefreshing }">
+            <ProductCard
+              v-for="p in data.results"
+              :key="p.id"
+              :product="p"
+              @select="open"
+              @quick-add="quickAdd"
+            />
+          </div>
+
+          <nav v-if="totalPages > 1" class="pagination" aria-label="Paginação">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              :disabled="!data.previous || isRefreshing"
+              @click="goTo(page - 1)"
+            >
+              <span aria-hidden="true">‹</span> Anterior
+            </button>
+            <span class="pagination__label num">Página {{ page }} de {{ totalPages }}</span>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              :disabled="!data.next || isRefreshing"
+              @click="goTo(page + 1)"
+            >
+              Seguinte <span aria-hidden="true">›</span>
+            </button>
+          </nav>
+        </template>
+      </div>
     </section>
-
-    <header class="header">
-      <h2>Catálogo de Produtos</h2>
-      <div class="filters">
-        <CategoryFilter />
-        <input
-          v-model="searchInput"
-          type="search"
-          placeholder="Pesquisar por nome ou SKU..."
-          class="search-input"
-          aria-label="Pesquisar produtos"
-        />
-      </div>
-    </header>
-
-    <div v-if="status === 'loading'" class="loading">A carregar produtos...</div>
-    <div v-else-if="status === 'error'" class="error">
-      <p>{{ error }}</p>
-      <button @click="reload">Tentar novamente</button>
-    </div>
-    <div v-else-if="data" class="content">
-      <p class="count">{{ data.count }} produtos encontrados · Página {{ page }}</p>
-
-      <div class="grid">
-        <ProductCard
-          v-for="p in data.results"
-          :key="p.id"
-          :product="p"
-          @select="open"
-        />
-      </div>
-
-      <nav class="pagination">
-        <button :disabled="!data.previous" @click="goTo(page - 1)">‹ Anterior</button>
-        <span class="page-indicator">Página {{ page }}</span>
-        <button :disabled="!data.next" @click="goTo(page + 1)">Seguinte ›</button>
-      </nav>
-    </div>
   </div>
 </template>
 
 <style scoped>
-.products-view {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1.5rem;
+.catalog__props {
+  margin-top: var(--s-6);
 }
-.hero-section {
-  margin-bottom: 2.5rem;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+
+.catalog__section {
+  margin-top: var(--s-10);
 }
-.header {
+
+
+.toolbar {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 10;
+  padding: var(--s-4) 0;
+  background: var(--c-canvas);
+  border-bottom: 1px solid var(--c-border);
+}
+.toolbar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+.catalog__title {
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+}
+.catalog__meta {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.toolbar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+  flex-wrap: wrap;
+}
+.search {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+.search__icon {
+  position: absolute;
+  left: var(--s-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--c-muted);
+  pointer-events: none;
+}
+.search__input {
+  padding-left: 36px;
+}
+.toolbar__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+}
+
+/* Switch */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--c-ink);
+}
+.switch__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.switch__track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--c-border-strong);
+  transition: background-color var(--d-base) var(--ease-std);
+}
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c-surface);
+  transition: transform var(--d-base) var(--ease-std);
+}
+.switch__input:checked + .switch__track {
+  background: var(--c-ink);
+}
+.switch__input:checked + .switch__track .switch__thumb {
+  transform: translateX(14px);
+}
+.switch__input:focus-visible + .switch__track {
+  outline: 2px solid var(--c-cobalt);
+  outline-offset: 2px;
+}
+
+/* Results */
+.catalog__results {
+  padding-top: var(--s-8);
+}
+.catalog__banner {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.search-input {
-  padding: 0.6rem 1rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  width: 280px;
-}
-.search-input:focus {
-  outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
-.count {
-  color: #64748b;
-  margin-bottom: 1rem;
+  margin-bottom: var(--s-6);
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s-10) var(--s-6);
+  transition: opacity var(--d-base) var(--ease-std);
+}
+.grid.is-refreshing {
+  opacity: 0.5;
+  pointer-events: none;
 }
 .pagination {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 1rem;
-  margin-top: 2rem;
+  justify-content: center;
+  gap: var(--s-6);
+  margin-top: var(--s-16);
 }
-.pagination button {
-  padding: 0.5rem 1rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background-color: #ffffff;
-  color: #1e293b;
-  cursor: pointer;
+.pagination__label {
+  font-size: 13px;
+  color: var(--c-muted);
 }
-.pagination button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+
+@media (max-width: 900px) {
+  .toolbar {
+    position: static;
+  }
 }
-.page-indicator {
-  color: #475569;
-  font-weight: 500;
-}
-.loading,
-.error {
-  text-align: center;
-  padding: 3rem;
-  color: #64748b;
-}
-.error {
-  color: #ef4444;
-}
-.error button {
-  margin-top: 1rem;
-  padding: 0.5rem 1rem;
-  background-color: #2563eb;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-8) var(--s-3);
+  }
+  .search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .toolbar__controls {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>

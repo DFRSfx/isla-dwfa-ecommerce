@@ -92,7 +92,15 @@ export async function get<T>(
   return (await res.json()) as T
 }
 
-export async function post<T>(path: string, data?: unknown): Promise<T> {
+export interface PostOptions {
+  /**
+   * Skip the 401 → refresh → retry cycle. Auth endpoints (refresh, logout) must set this:
+   * otherwise a failing refresh triggers another refresh, and logout can loop forever.
+   */
+  skipAuthRefresh?: boolean
+}
+
+export async function post<T>(path: string, data?: unknown, options: PostOptions = {}): Promise<T> {
   const url = new URL(path, API_URL)
   const headers = new Headers({
     'Content-Type': 'application/json',
@@ -109,7 +117,7 @@ export async function post<T>(path: string, data?: unknown): Promise<T> {
     body: data !== undefined ? JSON.stringify(data) : undefined,
   })
 
-  if (res.status === 401 && tokenRefresher) {
+  if (res.status === 401 && tokenRefresher && !options.skipAuthRefresh) {
     const newToken = await tokenRefresher()
     if (newToken) {
       headers.set('Authorization', `Bearer ${newToken}`)

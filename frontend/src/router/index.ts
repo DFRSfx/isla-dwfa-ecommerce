@@ -1,9 +1,46 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ProductsView from '@/views/ProductsView.vue'
 import { useAuth } from '@/stores/auth'
+import { getLenis } from '@/utils/motion'
+
+const HEADER_OFFSET = -80
+/** Matches the out-in page transition so the target exists before scrolling. */
+const PAGE_TRANSITION_MS = 220
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  async scrollBehavior(to, from, savedPosition) {
+    // Query-only changes (filters, pagination) keep the scroll position; views handle it.
+    if (to.path === from.path && to.hash === from.hash) return false
+    if (to.path !== from.path) await wait(PAGE_TRANSITION_MS)
+
+    const lenis = getLenis()
+    if (to.hash) {
+      const el = document.querySelector<HTMLElement>(to.hash)
+      if (!el) return { top: 0 }
+      if (lenis) {
+        lenis.scrollTo(el, { offset: HEADER_OFFSET })
+        return false
+      }
+      return { el: to.hash, top: -HEADER_OFFSET, behavior: 'smooth' }
+    }
+    if (savedPosition) {
+      if (lenis) {
+        lenis.scrollTo(savedPosition.top, { immediate: true })
+        return false
+      }
+      return savedPosition
+    }
+    if (lenis) {
+      lenis.scrollTo(0, { immediate: true })
+      return false
+    }
+    return { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -45,10 +82,22 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuth()
+  if (!to.meta.requiresAuth && to.name !== 'login') return
+
+  // On a reload the session is still being restored; wait for it (shared promise).
+  await auth.init()
+
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login', query: { next: to.fullPath } }
+  }
+  // Already signed in: /login goes straight to where the user was heading.
+  if (to.name === 'login' && auth.isLoggedIn) {
+    const next = to.query.next
+    return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
+      ? next
+      : { name: 'products' }
   }
 })
 
