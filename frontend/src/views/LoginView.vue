@@ -29,7 +29,7 @@ const submitBtn = ref<HTMLButtonElement | null>(null)
 function safeNext(): string {
   const next = route.query.next
   if (typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')) return next
-  return '/products'
+  return '/orders'
 }
 
 /** When sent here by a protected page, say so instead of a generic welcome. */

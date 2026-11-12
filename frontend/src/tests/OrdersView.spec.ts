@@ -162,4 +162,22 @@ describe('OrdersView', () => {
     expect(wrapper.text()).toContain('Pagamento da encomenda #3 confirmado.')
     expect(wrapper.find('button.btn--primary').exists()).toBe(false)
   })
+  it('um 409 ao pagar aparece como mensagem e a lista continua visível (não é ecrã de erro)', async () => {
+    const { ApiError } = await import('@/api/client')
+    getMock.mockResolvedValue(page([order({ id: 5 })]))
+    postMock.mockRejectedValue(
+      new ApiError(409, { status: 409, title: 'Conflict', detail: 'A encomenda já foi paga.' }),
+    )
+    const wrapper = mount(OrdersView)
+    await flushPromises()
+
+    const pay = wrapper.findAll('button').find((b) => b.text().startsWith('Pagar'))!
+    await pay.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('A encomenda já foi paga.')
+    expect(wrapper.text()).toContain('#5')
+    expect(wrapper.find('button').exists()).toBe(true)
+    expect(getMock).toHaveBeenCalledTimes(1)
+  })
 })

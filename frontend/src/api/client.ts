@@ -33,7 +33,18 @@ export function setTokenProvider(getter: TokenGetter, refresher: TokenRefresher)
   tokenRefresher = refresher
 }
 
-export const api = createClient<paths>({ baseUrl: API_URL })
+// Resolve fetch per call (not once at import): the first attempt and the 401 retry below
+// then always go through the same fetch, including in tests that stub it.
+export const api = createClient<paths>({
+  baseUrl: API_URL,
+  fetch: (input: Request) => globalThis.fetch(input),
+})
+
+/**
+ * A Request body can be read only once: by the time a 401 comes back, the POST body of
+ * the original request is spent. Keep an unread copy per request for the single retry.
+ */
+const retryCopies = new WeakMap<Request, Request>()
 
 api.use({
   async onRequest({ request }) {
@@ -42,14 +53,17 @@ api.use({
       request.headers.set('Authorization', `Bearer ${token}`)
     }
     request.headers.set('Accept', 'application/json')
+    retryCopies.set(request, request.clone())
     return request
   },
   async onResponse({ request, response }) {
-    if (response.status === 401 && tokenRefresher) {
+    const copy = retryCopies.get(request)
+    retryCopies.delete(request)
+    if (response.status === 401 && tokenRefresher && copy) {
       const newToken = await tokenRefresher()
       if (newToken) {
-        request.headers.set('Authorization', `Bearer ${newToken}`)
-        return fetch(request)
+        copy.headers.set('Authorization', `Bearer ${newToken}`)
+        return fetch(copy)
       }
     }
     return response

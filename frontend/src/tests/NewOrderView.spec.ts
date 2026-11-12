@@ -30,6 +30,7 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 import NewOrderView from '@/views/NewOrderView.vue'
+import { ApiError } from '@/api/client'
 import { useCartStore } from '@/stores/cart'
 import { useToastStore } from '@/stores/toast'
 
@@ -91,6 +92,35 @@ describe('NewOrderView', () => {
     expect((body as { shipping_address: string }).shipping_address).toContain('Tamanhos: Tee (M) ×1; Tee (L) ×2')
     expect(cart.isEmpty).toBe(true)
     expect(pushMock).toHaveBeenCalledWith({ name: 'orders' })
+  })
+
+  it('mostra o erro de stock da API ao lado da quantidade da linha certa', async () => {
+    const cart = useCartStore()
+    cart.addItem(product(), 'M', 1)
+    cart.addItem(product({ id: 2, name: 'Hoodie' }), 'L', 5)
+    postMock.mockRejectedValue(
+      new ApiError(400, {
+        type: 'about:blank',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'One or more validation errors occurred.',
+        // Real DRF shape: only the failing position, keyed by index.
+        items: { '1': { quantity: ['Only 3 in stock.'] } },
+      }),
+    )
+
+    const wrapper = mount(NewOrderView, STUBS)
+    await flushPromises()
+    await fillForm(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const lines = wrapper.findAll('li.item')
+    expect(lines[0]!.find('.field__error').exists()).toBe(false)
+    const lineError = lines[1]!.find('.field__error')
+    expect(lineError.text()).toBe('Only 3 in stock.')
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(cart.items).toHaveLength(2)
   })
 
   it('bloqueia submissão dupla', async () => {
