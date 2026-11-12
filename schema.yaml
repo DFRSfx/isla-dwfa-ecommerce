@@ -1276,6 +1276,10 @@ paths:
         schema:
           type: string
       - in: query
+        name: in_stock
+        schema:
+          type: boolean
+      - in: query
         name: is_active
         schema:
           type: boolean
@@ -1732,9 +1736,13 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         description:
           type: string
+        product_count:
+          type: integer
+          readOnly: true
       required:
       - id
       - name
+      - product_count
       - slug
     Coupon:
       type: object
@@ -1885,13 +1893,37 @@ components:
           type: string
           format: date-time
           readOnly: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        estimated_delivery:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
       required:
+      - cancelled_at
       - coupon_code
       - created_at
       - customer
       - customer_username
       - discount_percent
+      - estimated_delivery
       - id
+      - paid_at
+      - shipped_at
       - shipping_address
       - status
       - total
@@ -2273,6 +2305,26 @@ components:
         updated_at:
           type: string
           format: date-time
+          readOnly: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        estimated_delivery:
+          type: string
+          format: date
+          nullable: true
           readOnly: true
     PatchedOrderItem:
       type: object

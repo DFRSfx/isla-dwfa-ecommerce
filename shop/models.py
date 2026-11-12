@@ -100,6 +100,19 @@ class Order(models.Model):
     shipping_address = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Quando cada estado foi atingido (preenchido automaticamente em save()); alimenta o
+    # acompanhamento da encomenda · when each status was reached (set automatically in
+    # save()); feeds order tracking
+    paid_at = models.DateTimeField(null=True, blank=True)
+    shipped_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    # Estado -> campo de data a carimbar · status -> timestamp field to stamp
+    STATUS_TIMESTAMP_FIELDS = {
+        OrderStatus.PAID: "paid_at",
+        OrderStatus.SHIPPED: "shipped_at",
+        OrderStatus.CANCELLED: "cancelled_at",
+    }
 
     class Meta:
         ordering = ["-created_at"]
@@ -112,6 +125,36 @@ class Order(models.Model):
 
     def __str__(self):
         return f"Order #{self.pk} - {self.customer.user.username} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        kwargs["update_fields"] = self._stamp_status_change(kwargs.get("update_fields"))
+        super().save(*args, **kwargs)
+        self._loaded_status = self.status
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        # Estado tal como veio da BD, para detetar transições sem query extra
+        # Status as loaded from the DB, to detect transitions without an extra query
+        instance._loaded_status = instance.__dict__.get("status")
+        return instance
+
+    def _stamp_status_change(self, update_fields):
+        """Sets the timestamp for the status being entered; returns the updated update_fields."""
+        if self.status == getattr(self, "_loaded_status", None):
+            return update_fields
+        field = self.STATUS_TIMESTAMP_FIELDS.get(self.status)
+        if field is None or getattr(self, field) is not None:
+            return update_fields
+        setattr(self, field, timezone.now())
+        if self.status == OrderStatus.SHIPPED and self.paid_at is None:
+            # Expedida implica paga · shipped implies paid
+            self.paid_at = getattr(self, field)
+            if update_fields is not None:
+                update_fields = {*update_fields, "paid_at"}
+        if update_fields is not None:
+            update_fields = {*update_fields, field}
+        return update_fields
 
 
 class OrderItem(models.Model):

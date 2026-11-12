@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db.models import DecimalField, F, Prefetch, Sum
+from django.db.models import Count, DecimalField, F, Prefetch, Sum
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
@@ -44,7 +44,7 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     # Reaberto de propósito: o catálogo é público e este ViewSet é só de leitura
     # Reopened on purpose: the catalog is public and this ViewSet is read-only
     permission_classes = [AllowAny]
-    queryset = Category.objects.all()
+    queryset = Category.objects.annotate(product_count=Count("products"))
     serializer_class = CategorySerializer
     search_fields = ["name", "slug"]
     ordering_fields = ["name"]

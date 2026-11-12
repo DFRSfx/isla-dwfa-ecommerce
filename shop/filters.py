@@ -9,10 +9,17 @@ class ProductFilter(django_filters.FilterSet):
     category = django_filters.NumberFilter(field_name="category__id")
     category_slug = django_filters.CharFilter(field_name="category__slug", lookup_expr="exact")
     is_active = django_filters.BooleanFilter(field_name="is_active")
+    in_stock = django_filters.BooleanFilter(method="filter_in_stock")
 
     class Meta:
         model = Product
-        fields = ["category", "category_slug", "min_price", "max_price", "is_active"]
+        fields = ["category", "category_slug", "min_price", "max_price", "is_active", "in_stock"]
+
+    def filter_in_stock(self, queryset, name, value):
+        """?in_stock=true -> stock > 0; ?in_stock=false -> esgotados · sold out."""
+        if value is None:
+            return queryset
+        return queryset.filter(stock__gt=0) if value else queryset.filter(stock__lte=0)
 
 
 class OrderFilter(django_filters.FilterSet):

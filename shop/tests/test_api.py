@@ -315,3 +315,98 @@ def test_nested_order_with_repeated_product_is_400_not_500():
     assert "items" in response.json()
     product.refresh_from_db()
     assert product.stock == 10
+
+
+@pytest.mark.django_db
+def test_product_filter_in_stock():
+    """?in_stock=true hides sold-out products; ?in_stock=false shows only them."""
+    client = APIClient()
+    ProductFactory(name="Available Tee", stock=3)
+    ProductFactory(name="Sold Out Tee", stock=0)
+
+    names = [p["name"] for p in client.get("/api/v1/products/?in_stock=true").json()["results"]]
+    assert "Available Tee" in names
+    assert "Sold Out Tee" not in names
+
+    names = [p["name"] for p in client.get("/api/v1/products/?in_stock=false").json()["results"]]
+    assert names == ["Sold Out Tee"]
+
+
+@pytest.mark.django_db
+def test_category_list_includes_product_count():
+    """Categories carry product_count so the catalogue filter needs one request, not N+1."""
+    client = APIClient()
+    tees = CategoryFactory(name="Tees", slug="tees")
+    CategoryFactory(name="Empty", slug="empty")
+    ProductFactory.create_batch(3, category=tees)
+
+    results = client.get("/api/v1/categories/").json()["results"]
+    counts = {c["slug"]: c["product_count"] for c in results}
+    assert counts["tees"] == 3
+    assert counts["empty"] == 0
+
+
+@pytest.mark.django_db
+def test_paying_an_order_stamps_paid_at():
+    """POST /pay/ records when the order was paid; it is exposed read-only in the API."""
+    order = OrderFactory(status=OrderStatus.PENDING)
+    OrderItemFactory(order=order)
+    assert order.paid_at is None
+
+    response = client_for(order.customer.user).post(f"/api/v1/orders/{order.pk}/pay/")
+    assert response.status_code == 200
+    assert response.json()["paid_at"] is not None
+    order.refresh_from_db()
+    assert order.paid_at is not None
+    assert order.shipped_at is None
+
+
+@pytest.mark.django_db
+def test_gestor_shipping_stamps_shipped_at_and_estimates_delivery():
+    """Changing status to shipped stamps shipped_at and returns an estimated delivery date."""
+    order = OrderFactory(status=OrderStatus.PAID)
+    paid_at = order.paid_at
+    assert paid_at is not None
+
+    response = gestor_client().patch(
+        f"/api/v1/orders/{order.pk}/", {"status": "shipped"}, format="json"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["shipped_at"] is not None
+    assert body["estimated_delivery"] is not None
+
+    order.refresh_from_db()
+    assert order.paid_at == paid_at  # earlier timestamps are never overwritten
+
+
+@pytest.mark.django_db
+def test_status_timestamps_are_read_only_for_gestores():
+    """Timestamps are stamped by the model; a gestor cannot write them directly."""
+    order = OrderFactory(status=OrderStatus.PENDING)
+    gestor_client().patch(
+        f"/api/v1/orders/{order.pk}/",
+        {"paid_at": "2020-01-01T00:00:00Z", "shipped_at": "2020-01-01T00:00:00Z"},
+        format="json",
+    )
+    order.refresh_from_db()
+    assert order.paid_at is None
+    assert order.shipped_at is None
+
+
+@pytest.mark.django_db
+def test_cancelling_stamps_cancelled_at():
+    order = OrderFactory(status=OrderStatus.PENDING)
+    order.status = OrderStatus.CANCELLED
+    order.save(update_fields=["status"])
+    order.refresh_from_db()
+    assert order.cancelled_at is not None
+
+
+def test_add_business_days_skips_weekends():
+    from datetime import date
+
+    from shop.serializers import add_business_days
+
+    friday = date(2026, 11, 13)
+    assert add_business_days(friday, 2) == date(2026, 11, 17)  # Mon 16 + Tue 17

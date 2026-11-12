@@ -595,6 +595,7 @@ export interface components {
             name: string;
             slug: string;
             description?: string;
+            readonly product_count: number;
         };
         Coupon: {
             readonly id: number;
@@ -650,6 +651,14 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+            /** Format: date-time */
+            readonly shipped_at: string | null;
+            /** Format: date-time */
+            readonly cancelled_at: string | null;
+            /** Format: date */
+            readonly estimated_delivery: string | null;
         };
         OrderItem: {
             readonly id: number;
@@ -856,6 +865,14 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+            /** Format: date-time */
+            readonly paid_at?: string | null;
+            /** Format: date-time */
+            readonly shipped_at?: string | null;
+            /** Format: date-time */
+            readonly cancelled_at?: string | null;
+            /** Format: date */
+            readonly estimated_delivery?: string | null;
         };
         PatchedOrderItem: {
             readonly id?: number;
@@ -2023,6 +2040,7 @@ export interface operations {
             query?: {
                 category?: number;
                 category_slug?: string;
+                in_stock?: boolean;
                 is_active?: boolean;
                 max_price?: number;
                 min_price?: number;

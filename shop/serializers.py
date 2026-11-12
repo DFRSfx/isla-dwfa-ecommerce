@@ -1,19 +1,49 @@
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
+from .models import (
+    Category,
+    Coupon,
+    Customer,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Payment,
+    Product,
+    Review,
+)
 from .services import customer_has_purchased_product
+
+STATUS_TIMESTAMPS = ["paid_at", "shipped_at", "cancelled_at"]
+DELIVERY_BUSINESS_DAYS = 2
+
+
+def add_business_days(start: date, days: int) -> date:
+    """start + N weekdays (Sat/Sun skipped)."""
+    current = start
+    added = 0
+    while added < days:
+        current += timedelta(days=1)
+        if current.weekday() < 5:
+            added += 1
+    return current
 
 
 class CategorySerializer(serializers.ModelSerializer):
+    # Anotado na view (uma query) para os filtros mostrarem contagens sem N+1 pedidos
+    # Annotated in the view (one query) so filters show counts without N+1 requests
+    product_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Category
-        fields = ["id", "name", "slug", "description"]
+        fields = ["id", "name", "slug", "description", "product_count"]
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -133,6 +163,7 @@ class OrderSerializer(serializers.ModelSerializer):
     total = serializers.DecimalField(
         max_digits=10, decimal_places=2, read_only=True, default=Decimal("0.00")
     )
+    estimated_delivery = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -149,10 +180,28 @@ class OrderSerializer(serializers.ModelSerializer):
             "items",
             "created_at",
             "updated_at",
+            "paid_at",
+            "shipped_at",
+            "cancelled_at",
+            "estimated_delivery",
         ]
         # customer vem do request.user (perform_create); para o cliente, status só muda via
         # /pay/ · customer comes from request.user; for customers, status only changes via /pay/
-        read_only_fields = ["customer", "status", "total", "created_at", "updated_at"]
+        read_only_fields = [
+            "customer",
+            "status",
+            "total",
+            "created_at",
+            "updated_at",
+            *STATUS_TIMESTAMPS,
+        ]
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_estimated_delivery(self, obj):
+        """Shipped orders: shipped_at + DELIVERY_BUSINESS_DAYS business days; else null."""
+        if obj.shipped_at is None or obj.status != OrderStatus.SHIPPED:
+            return None
+        return add_business_days(obj.shipped_at.date(), DELIVERY_BUSINESS_DAYS)
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -218,7 +267,9 @@ class GestorOrderSerializer(OrderSerializer):
     """
 
     class Meta(OrderSerializer.Meta):
-        read_only_fields = ["customer", "total", "created_at", "updated_at"]
+        # As datas de estado são carimbadas pelo modelo, nunca escritas à mão
+        # Status timestamps are stamped by the model, never written by hand
+        read_only_fields = ["customer", "total", "created_at", "updated_at", *STATUS_TIMESTAMPS]
 
 
 class PaymentSerializer(serializers.ModelSerializer):
