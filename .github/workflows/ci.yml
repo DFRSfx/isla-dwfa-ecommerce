@@ -7,7 +7,7 @@ on:
 jobs:
   backend:
     name: Backend (Django & pytest)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       db:
         image: postgres:16
@@ -26,9 +26,9 @@ jobs:
       SECRET_KEY: ci-testing-secret-key-at-least-thirty-two-bytes-long-for-jwt-and-django!
       DATABASE_URL: postgres://dwfa:dwfa@localhost:5432/dwfa
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.3.3
         with:
           python-version: "3.13"
 
@@ -61,11 +61,11 @@ jobs:
 
   frontend:
     name: Frontend (Vue 3, Pinia & Vitest)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
