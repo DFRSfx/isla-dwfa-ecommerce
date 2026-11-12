@@ -125,12 +125,12 @@ function quickAdd(size: Size): void {
   color: var(--c-on-ink);
 }
 .card__badge--low {
-  background: var(--c-amber-tint);
-  color: var(--c-amber);
+  background: var(--c-caution-tint);
+  color: var(--c-caution);
 }
 .card__badge--out {
   background: var(--c-surface);
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 
 /* Quick add: hover bar on pointer devices, + toggle on touch */

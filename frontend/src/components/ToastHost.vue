@@ -107,16 +107,16 @@ function runAction(toast: Toast): void {
   color: var(--c-ink);
 }
 .toast--success .toast__icon {
-  background: var(--c-emerald-tint);
-  color: var(--c-emerald);
+  background: var(--c-positive-tint);
+  color: var(--c-positive);
 }
 .toast--error .toast__icon {
-  background: var(--c-ruby-tint);
-  color: var(--c-ruby);
+  background: var(--c-negative-tint);
+  color: var(--c-negative);
 }
 .toast--info .toast__icon {
-  background: var(--c-cobalt-tint);
-  color: var(--c-cobalt);
+  background: var(--c-info-tint);
+  color: var(--c-info);
 }
 
 .toast__body {
@@ -164,7 +164,7 @@ function runAction(toast: Toast): void {
   cursor: pointer;
 }
 .toast__close:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--c-on-ink-wash);
   color: var(--c-on-ink);
 }
 
@@ -180,13 +180,13 @@ function runAction(toast: Toast): void {
   animation-fill-mode: forwards;
 }
 .toast--success .toast__timer {
-  background: var(--c-emerald);
+  background: var(--c-positive);
 }
 .toast--error .toast__timer {
-  background: var(--c-ruby);
+  background: var(--c-negative);
 }
 .toast--info .toast__timer {
-  background: var(--c-cobalt);
+  background: var(--c-accent);
 }
 .toast:hover .toast__timer,
 .toast:focus-within .toast__timer {

@@ -19,7 +19,7 @@ const ribId = `rib-${uid}`
 const tone = computed(() => fabricTone(props.seed))
 const fabric = computed(() => `var(--fabric-${tone.value})`)
 /* Light fabrics (bone) get dark seams, everything else light seams. */
-const seam = computed(() => (tone.value === 1 ? 'rgb(15 23 42 / 0.18)' : 'rgb(255 255 255 / 0.14)'))
+const seam = computed(() => (tone.value === 1 ? 'var(--fabric-seam-dark)' : 'var(--fabric-seam-light)'))
 </script>
 
 <template>

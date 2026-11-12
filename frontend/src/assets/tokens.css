@@ -1,42 +1,74 @@
-/* ISLA Studio — design tokens. Components consume these; no raw hex elsewhere. */
+/*
+ * ISLA Studio — design tokens (M2, direção editorial).
+ * Papel e tinta: neutros quentes, um único acento (vermelhão) usado com parcimónia.
+ * Components consume these; no raw hex elsewhere.
+ */
 :root {
-  /* Colour */
-  --c-canvas: #f8fafc;
-  --c-surface: #ffffff;
-  --c-sunken: #f1f5f9;
-  --c-border: #e2e8f0;
-  --c-border-strong: #cbd5e1;
-  --c-ink: #0f172a;
-  --c-ink-2: #334155;
-  --c-muted: #64748b;
-  --c-faint: #94a3b8;
-  --c-cobalt: #1d4ed8;
-  --c-cobalt-tint: #eff6ff;
-  --c-emerald: #15803d;
-  --c-emerald-tint: #dcfce7;
-  --c-ruby: #b91c1c;
-  --c-ruby-tint: #fee2e2;
-  --c-amber: #b45309;
-  --c-amber-tint: #fef3c7;
-  --c-gold: #d97706;
-  --c-on-ink: #ffffff;
-  --c-on-ink-muted: #94a3b8;
-  --c-on-ink-rule: rgb(255 255 255 / 0.12);
-  --c-scrim: rgb(15 23 42 / 0.45);
+  color-scheme: light dark;
+
+  /* ---------- Colour · light ---------- */
+  --c-canvas: #f1efea; /* papel */
+  --c-surface: #faf9f6; /* folha levantada: drawer, campos, resumo */
+  --c-sunken: #e4e1da;
+  --c-media: #d9d5cd; /* fundo de estúdio atrás das peças */
+  --c-border: #d9d5cc;
+  --c-border-strong: #b4afa4;
+  --c-ink: #161513;
+  --c-ink-2: #3a3833;
+  --c-muted: #625e56; /* 5.6:1 no papel, 4.9:1 no sunken */
+  --c-faint: #7a746a; /* só separadores e detalhes não textuais */
+  --c-accent: #d9421c; /* vermelhão: texto grande, marcas, estrelas */
+  --c-accent-ink: #b5330f; /* o mesmo acento com 5.3:1 para texto pequeno */
+  --c-focus: #161513;
+  --c-positive: #2f6b3a;
+  --c-positive-tint: #dde8d8;
+  --c-negative: #a8261c;
+  --c-negative-tint: #f3ddd8;
+  --c-caution: #8a5a0b;
+  --c-caution-tint: #f1e4c6;
+  --c-info: #3a3833;
+  --c-info-tint: #e4e1da;
+  --c-on-ink: #f4f2ec;
+  --c-on-ink-muted: #a8a39a;
+  --c-on-ink-rule: rgb(244 242 236 / 0.16);
+  --c-on-ink-wash: rgb(244 242 236 / 0.1);
+  --c-scrim: rgb(22 21 19 / 0.5);
+  --c-shadow: rgb(22 21 19 / 0.18);
+  --c-shimmer: rgb(255 255 255 / 0.55);
+
+  /* Blocos sempre escuros (rodapé, faixa de anúncio, lado editorial do login) */
+  --c-night: #161513;
+  --c-on-night: #f4f2ec;
+  --c-on-night-muted: #a8a39a;
+  --c-on-night-rule: rgb(244 242 236 / 0.16);
 
   /* Fabric tones for procedural garments */
-  --fabric-0: #1e293b;
-  --fabric-1: #e7e2d8;
-  --fabric-2: #64748b;
-  --fabric-3: #4d5b3c;
-  --fabric-4: #a2614a;
-  --fabric-5: #1e3a5f;
+  --fabric-0: #1f1f1d;
+  --fabric-1: #f6f3ec;
+  --fabric-2: #8c8a85;
+  --fabric-3: #565c3e;
+  --fabric-4: #a85f45;
+  --fabric-5: #1f2f4a;
+  --fabric-seam-dark: rgb(22 21 19 / 0.2);
+  --fabric-seam-light: rgb(255 255 255 / 0.16);
 
-  /* Type */
-  --font-sans: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* ---------- Type ---------- */
+  --font-display: 'Bodoni Moda Variable', 'Bodoni 72', Didot, 'Times New Roman', serif;
+  --font-sans: 'Hanken Grotesk Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
 
-  /* Spacing (4px scale) */
+  --t-mega: clamp(3.25rem, 12.4vw, 13.5rem); /* só o cabeçalho da capa */
+  --t-display: clamp(2.5rem, 6.4vw, 6rem);
+  --t-h1: clamp(2.125rem, 4.6vw, 4.25rem);
+  --t-h2: clamp(1.625rem, 2.8vw, 2.5rem);
+  --t-h3: 1.375rem;
+  --t-lead: clamp(1.0625rem, 1.3vw, 1.25rem);
+  --t-body: 1rem;
+  --t-small: 0.875rem;
+  --t-caption: 0.8125rem;
+  --t-label: 0.6875rem;
+
+  /* ---------- Spacing (4px scale) ---------- */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -48,34 +80,72 @@
   --s-12: 48px;
   --s-16: 64px;
   --s-24: 96px;
+  --s-32: 128px;
+  --space-section: clamp(72px, 11vw, 176px);
 
-  /* Radius */
-  --r-sm: 2px;
-  --r-md: 4px;
+  /* Radius: cantos vivos, como uma página impressa */
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-pill: 999px;
 
   /* Layout */
-  --w-page: 1280px;
-  --w-narrow: 1040px;
-  --gutter: 24px;
-  --header-h: 64px;
+  --w-page: 1680px;
+  --w-narrow: 1120px;
+  --gutter: clamp(16px, 3.6vw, 56px);
+  --header-h: 68px;
 
   /* Elevation */
-  --e-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.18);
+  --e-overlay: 0 32px 64px -24px var(--c-shadow);
 
-  /* Motion */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* expo-out: decisão rápida, pouso longo */
   --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
   --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-press: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-swing: cubic-bezier(0.3, 1.5, 0.5, 1);
   --d-fast: 120ms;
   --d-base: 200ms;
   --d-slow: 360ms;
   --d-exit: 240ms;
+  --d-cine: 1100ms; /* só montra: capa e reveals */
 }
 
-@media (max-width: 640px) {
+/* ---------- Colour · dark ---------- */
+@media (prefers-color-scheme: dark) {
   :root {
-    --gutter: 16px;
+    --c-canvas: #121110;
+    --c-surface: #1b1a18;
+    --c-sunken: #242321;
+    --c-media: #b4b0a7; /* o fundo de estúdio continua claro: a peça lê-se igual */
+    --c-border: #2e2c29;
+    --c-border-strong: #56524b;
+    --c-ink: #efece6;
+    --c-ink-2: #cfcbc3;
+    --c-muted: #a19c92;
+    --c-faint: #7d786f;
+    --c-accent: #ff6a3d;
+    --c-accent-ink: #ff7d55;
+    --c-focus: #efece6;
+    --c-positive: #8fc79a;
+    --c-positive-tint: #1e2b20;
+    --c-negative: #f0958a;
+    --c-negative-tint: #33201d;
+    --c-caution: #e0b869;
+    --c-caution-tint: #30281a;
+    --c-info: #cfcbc3;
+    --c-info-tint: #242321;
+    --c-on-ink: #121110;
+    --c-on-ink-muted: #56524b;
+    --c-on-ink-rule: rgb(18 17 16 / 0.16);
+    --c-on-ink-wash: rgb(18 17 16 / 0.08);
+    --c-scrim: rgb(0 0 0 / 0.62);
+    --c-shadow: rgb(0 0 0 / 0.5);
+    --c-shimmer: rgb(255 255 255 / 0.06);
+
+    --c-night: #0a0a09;
+    --c-on-night: #efece6;
+    --c-on-night-muted: #a19c92;
+    --c-on-night-rule: rgb(239 236 230 / 0.14);
   }
 }
 
@@ -85,6 +155,7 @@
     --d-base: 1ms;
     --d-slow: 1ms;
     --d-exit: 1ms;
+    --d-cine: 1ms;
   }
 }
 
@@ -97,8 +168,9 @@
   padding-inline: var(--gutter);
 }
 
+/* Rótulo em caixa alta: navegação, filtros, cabeçalhos de tabela. Nunca por cima de um título. */
 .kicker {
-  font-size: 11px;
+  font-size: var(--t-label);
   line-height: 16px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -106,16 +178,17 @@
 }
 
 .micro {
-  font-size: 10px;
+  font-size: 0.625rem;
   line-height: 14px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
+/* Monoespaçada só para códigos: SKU, cupões. */
 .mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--t-label);
   line-height: 16px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -123,7 +196,16 @@
 }
 
 .num {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+  text-wrap: balance;
 }
 
 .sr-only {
@@ -144,14 +226,15 @@
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
-  height: 44px;
-  padding: 0 var(--s-5);
+  min-height: 48px;
+  padding: 0 var(--s-6);
   border: 1px solid transparent;
   border-radius: var(--r-md);
   font: inherit;
-  font-size: 14px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -161,15 +244,15 @@
     transform var(--d-fast) var(--ease-std);
 }
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 .btn--lg {
-  height: 52px;
-  font-size: 15px;
+  min-height: 56px;
+  font-size: 0.8125rem;
 }
 .btn--block {
   width: 100%;
@@ -179,17 +262,17 @@
   color: var(--c-on-ink);
 }
 .btn--primary:hover:not(:disabled) {
-  background: var(--c-ink-2);
+  background: var(--c-accent-ink);
   color: var(--c-on-ink);
 }
 .btn--secondary {
-  background: var(--c-surface);
+  background: transparent;
   color: var(--c-ink);
   border-color: var(--c-ink);
 }
 .btn--secondary:hover:not(:disabled) {
-  background: var(--c-sunken);
-  color: var(--c-ink);
+  background: var(--c-ink);
+  color: var(--c-on-ink);
 }
 .btn--ghost {
   background: transparent;
@@ -206,15 +289,15 @@
   border: none;
   padding: 0;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--t-caption);
   color: var(--c-ink);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
   text-decoration-thickness: 1px;
   cursor: pointer;
 }
 .text-btn:hover {
-  color: var(--c-cobalt);
+  color: var(--c-accent-ink);
 }
 
 .icon-btn {
@@ -240,88 +323,96 @@
   gap: var(--s-2);
 }
 .field__label {
-  font-size: 13px;
+  font-size: var(--t-caption);
   font-weight: 500;
   color: var(--c-ink-2);
 }
 .input {
-  height: 44px;
+  height: 48px;
   width: 100%;
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-4);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--r-md);
   background: var(--c-surface);
   color: var(--c-ink);
+  caret-color: var(--c-accent);
   font: inherit;
-  font-size: 15px;
+  font-size: 1rem;
   transition: border-color var(--d-fast) var(--ease-std);
 }
 textarea.input {
   height: auto;
-  padding: var(--s-3);
+  padding: var(--s-3) var(--s-4);
   resize: vertical;
 }
 .input::placeholder {
-  color: var(--c-faint);
+  color: var(--c-muted);
+  opacity: 1;
 }
 .input:hover {
-  border-color: var(--c-muted);
+  border-color: var(--c-ink-2);
 }
 .input:focus {
   outline: none;
   border-color: var(--c-ink);
+  box-shadow: inset 0 0 0 1px var(--c-ink);
 }
 .input[aria-invalid='true'] {
-  border-color: var(--c-ruby);
+  border-color: var(--c-negative);
+}
+.input[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 1px var(--c-negative);
 }
 .field__error {
-  font-size: 13px;
-  color: var(--c-ruby);
+  font-size: var(--t-caption);
+  color: var(--c-negative);
 }
 
 /* Banners */
 .banner {
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-md);
-  font-size: 14px;
+  font-size: var(--t-small);
   line-height: 20px;
 }
 .banner--error {
-  background: var(--c-ruby-tint);
-  color: var(--c-ruby);
+  background: var(--c-negative-tint);
+  color: var(--c-negative);
 }
 .banner--success {
-  background: var(--c-emerald-tint);
-  color: var(--c-emerald);
+  background: var(--c-positive-tint);
+  color: var(--c-positive);
 }
 .banner--info {
-  background: var(--c-cobalt-tint);
-  color: var(--c-cobalt);
+  background: var(--c-info-tint);
+  color: var(--c-info);
 }
 
 /* State blocks (empty / error) */
 .state-block {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-3);
-  padding: var(--s-24) var(--s-4);
-  text-align: center;
+  max-width: 44rem;
+  padding: var(--s-24) 0;
 }
 .state-block h3 {
-  font-size: 18px;
-  line-height: 26px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  line-height: 1.05;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   color: var(--c-ink);
+  text-wrap: balance;
 }
 .state-block p {
-  font-size: 13px;
+  font-size: var(--t-body);
   color: var(--c-muted);
-  max-width: 40ch;
+  max-width: 44ch;
 }
 .state-block .btn {
-  margin-top: var(--s-3);
+  margin-top: var(--s-4);
 }
 
 /* Skeleton shimmer */
@@ -338,7 +429,7 @@ textarea.input {
   position: absolute;
   inset: 0;
   width: 60%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  background: linear-gradient(90deg, transparent, var(--c-shimmer), transparent);
   transform: translateX(-100%);
   animation: shimmer 1.4s linear infinite;
 }

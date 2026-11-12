@@ -160,7 +160,7 @@ async function copy(): Promise<void> {
 .nl__error {
   margin-top: var(--s-2);
   font-size: 13px;
-  color: var(--c-ruby-tint);
+  color: var(--c-negative-tint);
 }
 .nl__code {
   display: flex;

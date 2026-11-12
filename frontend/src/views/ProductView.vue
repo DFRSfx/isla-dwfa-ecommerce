@@ -614,7 +614,7 @@ async function submitReview(): Promise<void> {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--c-emerald);
+  background: var(--c-positive);
 }
 .stock--low,
 .stock--out {
@@ -622,12 +622,12 @@ async function submitReview(): Promise<void> {
   border-radius: var(--r-md);
 }
 .stock--low {
-  background: var(--c-amber-tint);
-  color: var(--c-amber);
+  background: var(--c-caution-tint);
+  color: var(--c-caution);
 }
 .stock--out {
-  background: var(--c-ruby-tint);
-  color: var(--c-ruby);
+  background: var(--c-negative-tint);
+  color: var(--c-negative);
   font-weight: 500;
 }
 
@@ -673,7 +673,7 @@ async function submitReview(): Promise<void> {
   color: var(--c-on-ink);
 }
 .size:has(input:focus-visible) {
-  outline: 2px solid var(--c-cobalt);
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 
@@ -804,14 +804,14 @@ async function submitReview(): Promise<void> {
   color: var(--c-muted);
 }
 .review__verified {
-  color: var(--c-emerald);
+  color: var(--c-positive);
 }
 .reviews__empty,
 .review-login {
   color: var(--c-muted);
 }
 .review-login a {
-  color: var(--c-cobalt);
+  color: var(--c-accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

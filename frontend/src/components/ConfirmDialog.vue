@@ -123,7 +123,7 @@ useOverlay(toRef(props, 'open'), {
   padding: 0 var(--s-6) var(--s-6);
 }
 .confirm__danger {
-  background: var(--c-ruby);
+  background: var(--c-negative);
   color: var(--c-on-ink);
 }
 .confirm__danger:hover:not(:disabled) {

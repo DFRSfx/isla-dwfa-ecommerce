@@ -256,7 +256,7 @@ function explore(): void {
   color: var(--c-ink);
 }
 .shipping__text--done {
-  color: var(--c-emerald);
+  color: var(--c-positive);
   font-weight: 500;
 }
 .shipping__track {
@@ -275,7 +275,7 @@ function explore(): void {
     background-color var(--d-base) var(--ease-std);
 }
 .shipping__fill.is-done {
-  background: var(--c-emerald);
+  background: var(--c-positive);
 }
 
 /* Lines */
@@ -366,7 +366,7 @@ function explore(): void {
   transition: color var(--d-fast) var(--ease-std);
 }
 .line__remove:hover {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 
 /* Footer */

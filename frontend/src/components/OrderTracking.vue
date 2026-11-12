@@ -132,7 +132,7 @@ const currentIndex = computed(() => props.steps.findIndex((s) => !s.isCompleted)
   color: var(--c-ink);
 }
 .failed .tracking-icon.completed {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 .tracking-line {
   width: 1.5px;
@@ -164,7 +164,7 @@ const currentIndex = computed(() => props.steps.findIndex((s) => !s.isCompleted)
   font-weight: 500;
 }
 .failed .tracking-step-name {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 .tracking-step-timestamp {
   margin-top: 2px;

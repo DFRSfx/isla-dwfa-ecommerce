@@ -89,7 +89,7 @@ const STAR = 'M8 1.2l1.95 4.2 4.6.5-3.43 3.1.96 4.53L8 11.2l-4.08 2.33.96-4.53L1
   position: absolute;
   inset: 0 auto 0 0;
   overflow: hidden;
-  fill: var(--c-gold);
+  fill: var(--c-accent);
   white-space: nowrap;
 }
 .stars__row svg {
@@ -113,13 +113,13 @@ const STAR = 'M8 1.2l1.95 4.2 4.6.5-3.43 3.1.96 4.53L8 11.2l-4.08 2.33.96-4.53L1
     transform var(--d-fast) var(--ease-std);
 }
 .stars__option.is-on {
-  fill: var(--c-gold);
+  fill: var(--c-accent);
 }
 .stars__option:active {
   transform: scale(0.9);
 }
 .stars__option:has(input:focus-visible) {
-  outline: 2px solid var(--c-cobalt);
+  outline: 2px solid var(--c-focus);
   outline-offset: 0;
 }
 </style>

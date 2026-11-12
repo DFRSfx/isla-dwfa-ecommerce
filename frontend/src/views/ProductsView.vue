@@ -336,7 +336,7 @@ function goTo(p: number): void {
   transform: translateX(14px);
 }
 .switch__input:focus-visible + .switch__track {
-  outline: 2px solid var(--c-cobalt);
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 

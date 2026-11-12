@@ -34,19 +34,19 @@ withDefaults(
   white-space: nowrap;
 }
 .badge.pending {
-  background-color: var(--c-amber-tint);
-  color: var(--c-amber);
+  background-color: var(--c-caution-tint);
+  color: var(--c-caution);
 }
 .badge.paid {
-  background-color: var(--c-cobalt-tint);
-  color: var(--c-cobalt);
+  background-color: var(--c-positive-tint);
+  color: var(--c-positive);
 }
 .badge.shipped {
   background-color: var(--c-ink);
   color: var(--c-on-ink);
 }
 .badge.cancelled {
-  background-color: var(--c-ruby-tint);
-  color: var(--c-ruby);
+  background-color: var(--c-negative-tint);
+  color: var(--c-negative);
 }
 </style>

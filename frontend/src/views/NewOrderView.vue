@@ -637,7 +637,7 @@ async function submitOrder(): Promise<void> {
   color: var(--c-muted);
 }
 .item__end .icon-btn:hover {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 
 /* Summary */
@@ -701,14 +701,14 @@ async function submitOrder(): Promise<void> {
   justify-content: space-between;
   min-height: 44px;
   padding: 0 var(--s-4);
-  background: var(--c-emerald-tint);
-  color: var(--c-emerald);
+  background: var(--c-positive-tint);
+  color: var(--c-positive);
   border-radius: var(--r-md);
   font-size: 14px;
   font-weight: 500;
 }
 .coupon__applied .text-btn {
-  color: var(--c-emerald);
+  color: var(--c-positive);
 }
 
 .totals {
@@ -727,18 +727,18 @@ async function submitOrder(): Promise<void> {
   color: var(--c-ink-2);
 }
 .totals__row dd.is-free {
-  color: var(--c-emerald);
+  color: var(--c-positive);
   font-weight: 500;
 }
 .totals__row--discount {
   margin: 0 calc(var(--s-2) * -1);
   padding: var(--s-2);
-  background: var(--c-emerald-tint);
+  background: var(--c-positive-tint);
   border-radius: var(--r-sm);
 }
 .totals__row--discount dt,
 .totals__row--discount dd {
-  color: var(--c-emerald);
+  color: var(--c-positive);
   font-weight: 500;
 }
 .totals__row--total {

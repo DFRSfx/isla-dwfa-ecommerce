@@ -341,7 +341,7 @@ async function logout(): Promise<void> {
 .menu__item--danger:focus-visible,
 .menu__item--danger:hover svg,
 .menu__item--danger:focus-visible svg {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 
 .menu-enter-active {

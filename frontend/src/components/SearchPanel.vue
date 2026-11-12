@@ -400,7 +400,7 @@ function onKeydown(e: KeyboardEvent): void {
   color: var(--c-muted);
 }
 .result__out {
-  color: var(--c-ruby);
+  color: var(--c-negative);
 }
 
 .search__sk {

@@ -223,8 +223,8 @@ function sizeOf(id: number): Size {
   color: var(--c-on-ink);
 }
 .cyo__badge--low {
-  background: var(--c-amber-tint);
-  color: var(--c-amber);
+  background: var(--c-caution-tint);
+  color: var(--c-caution);
 }
 
 .cyo__info {
@@ -255,14 +255,14 @@ function sizeOf(id: number): Size {
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--c-emerald);
+  color: var(--c-positive);
 }
 .cyo__stock svg {
   flex-shrink: 0;
   margin-top: 2px;
 }
 .cyo__stock.is-low {
-  color: var(--c-amber);
+  color: var(--c-caution);
 }
 .cyo__eta {
   display: block;
@@ -304,7 +304,7 @@ function sizeOf(id: number): Size {
   color: var(--c-on-ink);
 }
 .cyo__size:has(input:focus-visible) {
-  outline: 2px solid var(--c-cobalt);
+  outline: 2px solid var(--c-focus);
   outline-offset: 1px;
 }
 .cyo__add {

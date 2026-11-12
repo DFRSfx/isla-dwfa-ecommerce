@@ -396,7 +396,7 @@ async function pay(order: Order): Promise<void> {
 }
 .card__coupon {
   font-size: 13px;
-  color: var(--c-emerald);
+  color: var(--c-positive);
 }
 .card__address .kicker,
 .card__tracking .kicker {

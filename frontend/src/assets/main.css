@@ -1,3 +1,4 @@
+@import './fonts.css';
 @import './tokens.css';
 
 *,
@@ -10,6 +11,10 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--c-border-strong) var(--c-canvas);
+  scrollbar-width: thin;
+  /* Âncoras e foco por teclado nunca ficam debaixo do cabeçalho fixo. */
+  scroll-padding-top: calc(var(--header-h) + var(--s-4));
 }
 
 body {
@@ -17,11 +22,14 @@ body {
   color: var(--c-ink);
   background-color: var(--c-canvas);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  font-optical-sizing: auto;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Nada na montra pode empurrar a página para os lados. */
+  overflow-x: clip;
 }
 
 #app {
@@ -38,9 +46,14 @@ h4 {
 }
 
 a {
-  color: var(--c-cobalt);
+  color: var(--c-ink);
   text-decoration: none;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
   transition: color var(--d-fast) var(--ease-std);
+}
+a:hover {
+  color: var(--c-accent-ink);
 }
 
 button,
@@ -57,16 +70,48 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--c-cobalt);
-  outline-offset: 2px;
+  outline: 2px solid var(--c-focus);
+  outline-offset: 3px;
 }
 
 ::selection {
-  background: var(--c-ink);
-  color: var(--c-on-ink);
+  background: var(--c-accent);
+  color: var(--c-on-night);
 }
 
-/* Lenis */
+/* ---------- Motion: estado inicial só existe depois de o motor carregar ---------- */
+
+/* O conteúdo nasce visível. `v-reveal` só esconde elementos abaixo da dobra e só quando o
+   GSAP já está pronto; com prefers-reduced-motion nunca chega a esconder nada. */
+[data-reveal-ready] {
+  will-change: transform, opacity;
+}
+
+/* Transição partilhada card → detalhe (View Transitions API, só para a frente). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-std);
+}
+::view-transition-group(product-media) {
+  animation-duration: 620ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(product-media),
+::view-transition-new(product-media) {
+  /* As duas molduras têm proporções próximas; cobre a caixa em vez de esticar. */
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---------- Lenis ---------- */
 html.lenis,
 html.lenis body {
   height: auto;
