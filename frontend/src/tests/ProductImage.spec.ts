@@ -27,6 +27,19 @@ describe('ProductImage', () => {
     expect(wrapper.findComponent(GarmentFigure).exists()).toBe(false)
   })
 
+  it('a imagem acima da dobra (eager) carrega já e com prioridade', () => {
+    const wrapper = mount(ProductImage, { props: { product: withPhoto, eager: true } })
+    const img = wrapper.find('picture img')
+    expect(img.attributes('loading')).toBe('eager')
+    expect(img.attributes('fetchpriority')).toBe('high')
+  })
+
+  it('uma linha do saco (só id e nome, sem URLs) mostra a figura procedural', () => {
+    const wrapper = mount(ProductImage, { props: { product: base, variant: 'thumb' } })
+    expect(wrapper.find('picture').exists()).toBe(false)
+    expect(wrapper.findComponent(GarmentFigure).props('seed')).toBe(7)
+  })
+
   it('usa o thumbnail WebP na variante thumb', () => {
     const wrapper = mount(ProductImage, { props: { product: withPhoto, variant: 'thumb' } })
 
