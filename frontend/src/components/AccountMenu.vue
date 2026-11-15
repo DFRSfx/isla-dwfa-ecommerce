@@ -194,10 +194,10 @@ async function logout(): Promise<void> {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
-  height: 40px;
+  height: 44px;
   padding: 0 var(--s-2) 0 var(--s-1);
   border: 1px solid transparent;
-  border-radius: 20px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--c-ink);
   font: inherit;
@@ -249,9 +249,9 @@ async function logout(): Promise<void> {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
-  height: 40px;
+  height: 44px;
   padding: 0 var(--s-3);
-  border-radius: 20px;
+  border-radius: var(--r-pill);
   color: var(--c-ink);
   font-size: 13px;
   font-weight: 500;

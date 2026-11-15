@@ -680,6 +680,9 @@ async function submitReview(): Promise<void> {
   color: var(--c-faint);
 }
 .crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   color: var(--c-muted);
 }
 .crumbs a:hover {
@@ -1001,6 +1004,10 @@ async function submitReview(): Promise<void> {
   .gallery__thumbs {
     grid-row: 2;
     flex-direction: row;
+  }
+  .crumbs li,
+  .crumbs a {
+    min-height: 44px;
   }
   .sticky-cta {
     position: fixed;

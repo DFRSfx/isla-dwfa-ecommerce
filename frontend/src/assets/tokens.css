@@ -300,6 +300,14 @@
 .text-btn:hover {
   color: var(--c-accent-ink);
 }
+/* Em ecrãs de toque os links de texto ganham altura de alvo (44 px) sem mudar de aspeto. */
+@media (max-width: 900px) {
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 
 .icon-btn {
   display: inline-grid;

@@ -202,7 +202,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
 /* Wordmark: caixa alta didone + itálico, como um cabeçalho de revista. */
 .logo {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: 44px;
   gap: 0.28em;
   font-family: var(--font-display);
   font-size: 1.5rem;
