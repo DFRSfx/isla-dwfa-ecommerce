@@ -7,7 +7,7 @@ import { useDebounce } from '@/composables/useDebounce'
 import { formatPrice } from '@/utils/format'
 import type { Paginated, Product } from '@/types'
 import { useCategories } from '@/composables/useCategories'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -199,7 +199,7 @@ function onKeydown(e: KeyboardEvent): void {
                 <ul class="search__grid" :class="{ 'is-stale': status === 'loading' }">
                   <li v-for="p in results" :key="p.id">
                     <button type="button" class="result" data-search-item @click="openProduct(p.id)">
-                      <span class="result__thumb"><GarmentFigure :seed="p.id" /></span>
+                      <span class="result__thumb"><ProductImage :product="p" variant="thumb" /></span>
                       <span class="result__info">
                         <span class="result__name">{{ p.name }}</span>
                         <span class="result__meta">

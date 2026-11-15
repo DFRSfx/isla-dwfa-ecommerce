@@ -5,7 +5,7 @@ import { useCartStore, FREE_SHIPPING_THRESHOLD, MAX_LINE_QTY } from '@/stores/ca
 import { useOverlay } from '@/composables/useOverlay'
 import { useConfirmRemove } from '@/composables/useBagActions'
 import { formatPrice, fromCents, toCents } from '@/utils/format'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import RemoveItemDialog from '@/components/RemoveItemDialog.vue'
 
@@ -113,7 +113,7 @@ function explore(): void {
                   class="line"
                 >
                   <div class="line__thumb">
-                    <GarmentFigure :seed="item.product.id" />
+                    <ProductImage :product="item.product" variant="thumb" />
                   </div>
                   <div class="line__info">
                     <div class="line__top">
@@ -160,7 +160,9 @@ function explore(): void {
               <p class="summary__note">Portes e descontos calculados no checkout.</p>
               <button type="button" class="btn btn--primary btn--lg btn--block" @click="checkout">
                 Finalizar encomenda
-                <span aria-hidden="true">→</span>
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M1.5 7h11M8 2.5L12.5 7 8 11.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+                </svg>
               </button>
               <button type="button" class="text-btn drawer__continue" @click="cart.close()">
                 Continuar a comprar
@@ -203,15 +205,13 @@ function explore(): void {
   position: absolute;
   inset: 0;
   background: var(--c-scrim);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 .drawer__panel {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(440px, 100vw);
+  width: min(480px, 100vw);
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   background: var(--c-surface);
@@ -229,11 +229,16 @@ function explore(): void {
   border-bottom: 1px solid var(--c-border);
 }
 .drawer__title {
-  font-size: 18px;
-  line-height: 26px;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 .drawer__count {
+  font-family: var(--font-sans);
+  font-size: var(--t-small);
+  letter-spacing: 0;
   color: var(--c-muted);
   font-weight: 500;
 }
@@ -260,9 +265,8 @@ function explore(): void {
   font-weight: 500;
 }
 .shipping__track {
-  height: 4px;
-  background: var(--c-sunken);
-  border-radius: var(--r-sm);
+  height: 2px;
+  background: var(--c-border);
   overflow: hidden;
 }
 .shipping__fill {
@@ -304,8 +308,11 @@ function explore(): void {
   width: 72px;
   height: 90px;
   padding: var(--s-2);
-  background: var(--c-sunken);
-  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--c-media);
+}
+.line__thumb:has(.product-image) {
+  padding: 0;
 }
 .line__info {
   display: flex;
@@ -345,7 +352,7 @@ function explore(): void {
   color: var(--c-muted);
 }
 .line__sku {
-  color: var(--c-faint);
+  color: var(--c-muted);
 }
 .line__actions {
   display: flex;
@@ -354,6 +361,7 @@ function explore(): void {
   margin-top: var(--s-2);
 }
 .line__remove {
+  min-height: 44px;
   padding: var(--s-2) 0;
   border: none;
   background: none;
@@ -406,12 +414,15 @@ function explore(): void {
   text-align: center;
 }
 .empty__icon {
-  color: var(--c-faint);
+  color: var(--c-muted);
   margin-bottom: var(--s-2);
 }
 .empty h3 {
-  font-size: 18px;
-  line-height: 26px;
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 .empty p {
   font-size: 13px;

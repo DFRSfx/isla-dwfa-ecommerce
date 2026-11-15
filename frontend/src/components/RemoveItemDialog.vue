@@ -2,7 +2,7 @@
 import type { CartItem } from '@/stores/cart'
 import { formatPrice, fromCents, toCents } from '@/utils/format'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 /** Confirmation before removing a bag line; open while `item` is set. */
 defineProps<{ item: CartItem | null }>()
@@ -24,7 +24,7 @@ function lineTotal(price: string, qty: number): string {
   >
     <p>Estás prestes a remover este artigo do teu saco:</p>
     <div v-if="item" class="remove-card">
-      <div class="remove-card__thumb"><GarmentFigure :seed="item.product.id" /></div>
+      <div class="remove-card__thumb"><ProductImage :product="item.product" variant="thumb" /></div>
       <div>
         <p class="remove-card__name">{{ item.product.name }}</p>
         <p class="remove-card__meta">Tamanho {{ item.size }} · Qtd. {{ item.quantity }}</p>

@@ -6,7 +6,7 @@ import { useBagActions } from '@/composables/useBagActions'
 import { formatPrice } from '@/utils/format'
 import { badgeFor, SIZES, stockState, type Size } from '@/utils/product'
 import type { Paginated, Product } from '@/types'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -86,7 +86,7 @@ function sizeOf(id: number): Size {
 
       <li v-for="p in picks" v-else :key="p.id" class="cyo__card">
         <RouterLink :to="{ name: 'product', params: { id: String(p.id) } }" class="cyo__media" tabindex="-1">
-          <span class="cyo__figure"><GarmentFigure :seed="p.id" /></span>
+          <span class="cyo__figure"><ProductImage :product="p" variant="thumb" /></span>
           <span
             v-if="badgeFor(p)"
             class="micro cyo__badge"
@@ -147,86 +147,69 @@ function sizeOf(id: number): Size {
 
 <style scoped>
 .cyo {
-  margin-top: var(--s-16);
-  padding-top: var(--s-10);
-  border-top: 1px solid var(--c-border);
+  margin-top: var(--space-section);
+  padding-top: var(--s-8);
+  border-top: 1px solid var(--c-ink);
 }
 .cyo__title {
-  position: relative;
-  padding-left: var(--s-4);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
-/* Accent rule, as in the reference — in ink, not a brand colour. */
-.cyo__title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--c-ink);
-}
-
 .cyo__grid {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-6);
-  margin-top: var(--s-6);
+  gap: var(--s-10) var(--s-5);
+  margin-top: var(--s-8);
 }
+/* Sem moldura: a peça e a ação, como no catálogo. */
 .cyo__card {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-4);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  transition: border-color var(--d-base) var(--ease-std);
-}
-.cyo__card:hover {
-  border-color: var(--c-border-strong);
 }
 .cyo__sk-media {
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 5;
 }
-
 .cyo__media {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
-  background: var(--c-sunken);
-  border-radius: var(--r-sm);
+  background: var(--c-media);
 }
 .cyo__figure {
-  width: 62%;
-  transition: transform var(--d-slow) var(--ease-out);
+  width: 68%;
+  transition: transform 900ms var(--ease-out);
+}
+.cyo__figure:has(.product-image) {
+  width: 100%;
+  height: 100%;
+}
+.cyo__figure :deep(.product-image__img) {
+  object-fit: cover;
 }
 .cyo__card:hover .cyo__figure {
   transform: scale(1.04);
 }
 .cyo__badge {
   position: absolute;
-  top: var(--s-2);
-  left: var(--s-2);
-  padding: var(--s-1) var(--s-2);
-  border-radius: var(--r-sm);
+  top: var(--s-3);
+  left: var(--s-3);
+  padding: 5px var(--s-2);
 }
 .cyo__badge--new {
-  background: var(--c-ink);
-  color: var(--c-on-ink);
+  background: var(--c-night);
+  color: var(--c-on-night);
 }
 .cyo__badge--low {
   background: var(--c-caution-tint);
   color: var(--c-caution);
 }
-
 .cyo__info {
   flex: 1;
   display: flex;
@@ -236,23 +219,21 @@ function sizeOf(id: number): Size {
 .cyo__name {
   display: -webkit-box;
   overflow: hidden;
-  min-height: 44px;
   color: var(--c-ink);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
+  font-size: var(--t-body);
+  font-weight: 500;
+  line-height: 1.35;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .cyo__name:hover {
   color: var(--c-ink);
   text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .cyo__stock {
   display: flex;
   gap: var(--s-2);
-  font-size: 13px;
+  font-size: var(--t-caption);
   line-height: 18px;
   font-weight: 500;
   color: var(--c-positive);
@@ -267,27 +248,26 @@ function sizeOf(id: number): Size {
 .cyo__eta {
   display: block;
   font-weight: 400;
+  color: var(--c-muted);
 }
 .cyo__price {
-  margin-top: var(--s-1);
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--t-body);
+  line-height: 1.35;
+  font-weight: 500;
 }
 .cyo__sizes {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   margin-top: auto;
+  padding-top: var(--s-2);
 }
 .cyo__size {
   display: grid;
   place-items: center;
-  height: 32px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  font-size: 12px;
+  height: 44px;
+  border: 1px solid var(--c-border-strong);
+  font-size: var(--t-caption);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -305,23 +285,16 @@ function sizeOf(id: number): Size {
 }
 .cyo__size:has(input:focus-visible) {
   outline: 2px solid var(--c-focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
-.cyo__add {
-  height: 48px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-size: 13px;
-}
-
 @media (max-width: 1100px) {
   .cyo__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 520px) {
-  .cyo__grid {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  .cyo__card:hover .cyo__figure {
+    transform: none;
   }
 }
 </style>

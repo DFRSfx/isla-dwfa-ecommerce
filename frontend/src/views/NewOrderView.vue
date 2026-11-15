@@ -5,7 +5,7 @@ import { post, ApiError } from '@/api/client'
 import { useCartStore, MAX_LINE_QTY, type StockAdjustment } from '@/stores/cart'
 import { useConfirmRemove } from '@/composables/useBagActions'
 import { formatPrice, fromCents, toCents } from '@/utils/format'
-import GarmentFigure from '@/components/GarmentFigure.vue'
+import ProductImage from '@/components/ProductImage.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import RemoveItemDialog from '@/components/RemoveItemDialog.vue'
 import CompleteYourOrder from '@/components/CompleteYourOrder.vue'
@@ -249,7 +249,10 @@ async function submitOrder(): Promise<void> {
   <div class="checkout container">
     <header class="checkout__head">
       <RouterLink :to="{ name: 'products' }" class="back">
-        <span aria-hidden="true">‹</span> Continuar a comprar
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M12.5 7h-11M6 2.5L1.5 7 6 11.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+        Continuar a comprar
       </RouterLink>
       <h1 class="checkout__title">Finalizar encomenda</h1>
     </header>
@@ -360,7 +363,7 @@ async function submitOrder(): Promise<void> {
           </h2>
           <ul class="items">
             <li v-for="(item, index) in cart.items" :key="`${item.product.id}-${item.size}`" class="item">
-              <div class="item__thumb"><GarmentFigure :seed="item.product.id" /></div>
+              <div class="item__thumb"><ProductImage :product="item.product" variant="thumb" /></div>
               <div class="item__info">
                 <p class="item__name">{{ item.product.name }}</p>
                 <p class="item__meta">
@@ -526,23 +529,27 @@ async function submitOrder(): Promise<void> {
 }
 .back {
   display: inline-flex;
-  gap: var(--s-1);
-  font-size: 13px;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  font-size: var(--t-caption);
   color: var(--c-muted);
 }
 .back:hover {
   color: var(--c-ink);
 }
 .checkout__title {
-  margin-top: var(--s-3);
-  font-size: clamp(28px, 4vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  margin-top: var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--t-h1);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
 }
 .checkout__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
-  gap: var(--s-16);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: clamp(32px, 6vw, 112px);
   align-items: start;
 }
 .checkout__main {
@@ -568,13 +575,14 @@ async function submitOrder(): Promise<void> {
   min-width: 0;
 }
 .section__title {
-  font-size: 18px;
-  line-height: 26px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  line-height: 1.2;
+  font-weight: 400;
   letter-spacing: -0.01em;
   padding-bottom: var(--s-3);
-  margin-bottom: var(--s-1);
-  border-bottom: 1px solid var(--c-border);
+  margin-bottom: var(--s-5);
+  border-bottom: 1px solid var(--c-ink);
   width: 100%;
 }
 .row {
@@ -603,8 +611,11 @@ async function submitOrder(): Promise<void> {
   width: 64px;
   height: 80px;
   padding: var(--s-2);
-  background: var(--c-sunken);
-  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--c-media);
+}
+.item__thumb:has(.product-image) {
+  padding: 0;
 }
 .item__info {
   display: flex;
@@ -645,8 +656,7 @@ async function submitOrder(): Promise<void> {
   position: sticky;
   top: calc(var(--header-h) + var(--s-8));
   background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
+  border-top: 1px solid var(--c-ink);
 }
 .summary__toggle {
   display: none;
@@ -658,8 +668,10 @@ async function submitOrder(): Promise<void> {
   padding: var(--s-6);
 }
 .summary__title {
-  font-size: 18px;
-  line-height: 26px;
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  font-weight: 400;
+  line-height: 1.2;
 }
 .mini {
   list-style: none;
@@ -768,7 +780,7 @@ async function submitOrder(): Promise<void> {
   animation: spin 700ms linear infinite;
 }
 .spinner--light {
-  border-color: rgb(255 255 255 / 0.3);
+  border-color: var(--c-on-ink-rule);
   border-top-color: var(--c-on-ink);
 }
 @keyframes spin {
