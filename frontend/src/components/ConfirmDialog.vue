@@ -87,8 +87,6 @@ useOverlay(toRef(props, 'open'), {
   position: absolute;
   inset: 0;
   background: var(--c-scrim);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 .confirm__panel {
   position: relative;

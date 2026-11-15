@@ -184,7 +184,9 @@ async function handleSubmit(): Promise<void> {
 .login {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  min-height: min(780px, calc(100vh - var(--header-h) - 32px));
+  /* Ocupa a altura mínima do <main>, para o lado escuro encostar mesmo ao rodapé. */
+  min-height: 100vh;
+  min-height: 100svh;
   /* Encosta ao rodapé: o lado editorial e o rodapé são o mesmo bloco escuro. */
   margin-bottom: calc(var(--space-section) * -1);
 }

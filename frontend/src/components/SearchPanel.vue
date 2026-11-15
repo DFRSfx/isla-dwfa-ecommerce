@@ -193,7 +193,10 @@ function onKeydown(e: KeyboardEvent): void {
                 <div class="search__head">
                   <p class="kicker search__label">Artigos</p>
                   <button type="button" class="text-btn" data-search-item @click="submit">
-                    Ver {{ total === 1 ? 'o resultado' : `os ${total} resultados` }} →
+                    Ver {{ total === 1 ? 'o resultado' : `os ${total} resultados` }}
+                    <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                      <path d="M1.5 7h11M8 2.5L12.5 7 8 11.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+                    </svg>
                   </button>
                 </div>
                 <ul class="search__grid" :class="{ 'is-stale': status === 'loading' }">
@@ -229,8 +232,6 @@ function onKeydown(e: KeyboardEvent): void {
   position: absolute;
   inset: 0;
   background: var(--c-scrim);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 .search__panel {
   position: relative;
@@ -374,11 +375,12 @@ function onKeydown(e: KeyboardEvent): void {
   width: 56px;
   height: 70px;
   padding: var(--s-1);
-  background: var(--c-sunken);
+  overflow: hidden;
+  background: var(--c-media);
   border-radius: var(--r-sm);
 }
-.result:hover .result__thumb {
-  background: var(--c-border);
+.result__thumb:has(.product-image) {
+  padding: 0;
 }
 .result__info {
   display: flex;

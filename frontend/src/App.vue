@@ -108,6 +108,10 @@ onMounted(async () => {
 }
 .main {
   flex: 1;
+  /* O rodapé começa sempre abaixo da dobra: enquanto uma rota lazy ou os dados carregam,
+     não aparece no ecrã para depois ser empurrado (isso era CLS 0,45 no detalhe). */
+  min-height: 100vh;
+  min-height: 100svh;
 }
 .main:focus {
   outline: none;

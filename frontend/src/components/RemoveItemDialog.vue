@@ -52,7 +52,8 @@ function lineTotal(price: string, qty: number): string {
   width: 64px;
   height: 80px;
   padding: var(--s-2);
-  background: var(--c-surface);
+  overflow: hidden;
+  background: var(--c-media);
   border-radius: var(--r-sm);
 }
 .remove-card__name {
