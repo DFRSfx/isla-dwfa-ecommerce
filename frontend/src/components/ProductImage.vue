@@ -10,13 +10,23 @@ import GarmentFigure, { type GarmentView } from '@/components/GarmentFigure.vue'
  */
 const props = withDefaults(
   defineProps<{
-    product: Pick<Product, 'id' | 'name' | 'image_url' | 'image_webp_url' | 'image_thumb_url'>
+    /**
+     * As URLs são opcionais: uma linha do saco só guarda id e nome, e nesse caso (ou sem
+     * fotografia) mostra-se a figura procedural.
+     */
+    product: Pick<Product, 'id' | 'name'> &
+      Partial<Pick<Product, 'image_url' | 'image_webp_url' | 'image_thumb_url'>>
     /** 'thumb' (400px) para a grelha, 'detail' (1200px) para a página do produto */
     variant?: 'thumb' | 'detail'
     /** Vista usada só pela figura procedural · view used only by the procedural figure */
     view?: GarmentView
+    /**
+     * Imagem acima da dobra (a principal do detalhe): carrega já e com prioridade, para
+     * não atrasar o LCP. Por omissão as imagens são `lazy`.
+     */
+    eager?: boolean
   }>(),
-  { variant: 'detail', view: 'front' },
+  { variant: 'detail', view: 'front', eager: false },
 )
 
 const failed = ref(false)
@@ -44,7 +54,8 @@ watch(
       class="product-image__img"
       :src="props.product.image_url ?? undefined"
       :alt="props.product.name"
-      loading="lazy"
+      :loading="props.eager ? 'eager' : 'lazy'"
+      :fetchpriority="props.eager ? 'high' : undefined"
       decoding="async"
       @error="failed = true"
     />
@@ -53,6 +64,7 @@ watch(
 </template>
 
 <style scoped>
+/* A moldura (card, galeria, linha do saco) define a proporção; a imagem preenche-a. */
 .product-image {
   display: block;
   width: 100%;

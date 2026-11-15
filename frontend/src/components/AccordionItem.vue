@@ -42,7 +42,7 @@ const panelId = `acc-${useId()}`
   border-bottom: 1px solid var(--c-border);
 }
 .acc__heading {
-  font-size: 15px;
+  font-size: var(--t-small);
   line-height: 22px;
 }
 .acc__trigger {
@@ -57,12 +57,13 @@ const panelId = `acc-${useId()}`
   color: var(--c-ink);
   font: inherit;
   font-weight: 600;
+  letter-spacing: 0.01em;
   text-align: left;
   cursor: pointer;
 }
 .acc__vertical {
   transform-origin: center;
-  transition: transform var(--d-base) var(--ease-std);
+  transition: transform var(--d-slow) var(--ease-out);
 }
 .is-open .acc__vertical {
   transform: scaleY(0);
@@ -80,8 +81,8 @@ const panelId = `acc-${useId()}`
 }
 .acc__body {
   padding-bottom: var(--s-5);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--t-small);
+  line-height: 1.6;
   color: var(--c-ink-2);
 }
 </style>

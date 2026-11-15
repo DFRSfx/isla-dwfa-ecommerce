@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { get, post, ApiError } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
@@ -8,6 +8,9 @@ import { useCartStore, MAX_LINE_QTY } from '@/stores/cart'
 import { useBagActions } from '@/composables/useBagActions'
 import { formatDate, formatPrice } from '@/utils/format'
 import { SIZES, stockState, type Size } from '@/utils/product'
+import { hasFinePointer, prefersReducedMotion } from '@/utils/motion'
+import { MORPH_NAME, morphActive, morphProductId, recallProduct } from '@/utils/pageMorph'
+import { vReveal } from '@/directives/motion'
 import type { Paginated, Product, Review } from '@/types'
 import GarmentFigure, { type GarmentView } from '@/components/GarmentFigure.vue'
 import ProductImage from '@/components/ProductImage.vue'
@@ -24,12 +27,17 @@ const bag = useBagActions()
 
 /* ---------- Product ---------- */
 const {
-  data: product,
+  data: fetched,
   status,
   error,
   errorStatus,
   reload,
 } = useFetch<Product>(() => get(`/api/v1/products/${props.id}/`))
+
+/* Quem chega por um card já traz nome, preço e imagem: o detalhe abre com isso e a
+   resposta da API (stock atual, attributes) substitui-o assim que chega. */
+const preview = recallProduct(Number(props.id))
+const product = computed<Product | null>(() => fetched.value ?? preview)
 
 const stock = computed(() => product.value?.stock ?? 0)
 const state = computed(() => stockState({ stock: stock.value }))
@@ -50,10 +58,23 @@ const VIEWS: readonly { id: GarmentView; label: string }[] = [
 const view = ref<GarmentView>('front')
 const zoomOrigin = ref('50% 50%')
 const zooming = ref(false)
-const canZoom =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches
+const canZoom = hasFinePointer() && !prefersReducedMotion()
+const tabs = ref<HTMLButtonElement[]>([])
+
+/** Setas, Home e End percorrem as vistas (padrão tablist com foco itinerante). */
+function onTabKey(e: KeyboardEvent, index: number): void {
+  const last = VIEWS.length - 1
+  let next = -1
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = index === last ? 0 : index + 1
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = index === 0 ? last : index - 1
+  else if (e.key === 'Home') next = 0
+  else if (e.key === 'End') next = last
+  const target = VIEWS[next]
+  if (!target) return
+  e.preventDefault()
+  view.value = target.id
+  void nextTick(() => tabs.value[next]?.focus())
+}
 
 function onZoomMove(e: PointerEvent): void {
   if (!canZoom || e.pointerType !== 'mouse') return
@@ -63,6 +84,10 @@ function onZoomMove(e: PointerEvent): void {
   zoomOrigin.value = `${x.toFixed(1)}% ${y.toFixed(1)}%`
   zooming.value = true
 }
+
+/* O palco recebe o nome da transição partilhada só enquanto o card se transforma nele. */
+const morphing = computed(() => morphActive.value && morphProductId.value === Number(props.id))
+const stageStyle = computed(() => (morphing.value ? { viewTransitionName: MORPH_NAME } : undefined))
 
 /* ---------- Purchase ---------- */
 const size = ref<Size>('M')
@@ -178,16 +203,18 @@ async function submitReview(): Promise<void> {
   <div class="pdp container">
     <!-- Loading skeleton: mirrors the final geometry -->
     <div v-if="status === 'loading' && !product" class="pdp__layout" aria-busy="true">
-      <div class="skeleton pdp__sk-media" aria-hidden="true" />
+      <div class="gallery gallery--sk" aria-hidden="true">
+        <div class="skeleton pdp__sk-media" />
+      </div>
       <div class="pdp__sk-panel" aria-hidden="true">
-        <div class="skeleton" style="width: 30%; height: 12px" />
-        <div class="skeleton" style="width: 80%; height: 36px" />
-        <div class="skeleton" style="width: 40%; height: 28px" />
+        <div class="skeleton" style="width: 40%; height: 12px" />
+        <div class="skeleton" style="width: 90%; height: 64px" />
+        <div class="skeleton" style="width: 30%; height: 28px" />
         <div class="pdp__sk-sizes">
           <div v-for="n in 5" :key="n" class="skeleton pdp__sk-size" />
         </div>
-        <div class="skeleton" style="height: 52px" />
-        <div class="skeleton" style="height: 52px" />
+        <div class="skeleton" style="height: 56px" />
+        <div class="skeleton" style="height: 56px" />
       </div>
     </div>
 
@@ -206,34 +233,48 @@ async function submitReview(): Promise<void> {
     <template v-else-if="product">
       <div class="pdp__layout">
         <!-- Gallery -->
-        <div class="gallery">
+        <div class="gallery" :class="{ 'is-morphing': morphing }">
           <div
+            id="gallery-panel"
             class="gallery__stage"
             :class="{ 'is-zooming': zooming, 'can-zoom': canZoom }"
+            :style="stageStyle"
+            role="tabpanel"
+            :aria-label="`${product.name}: ${VIEWS.find((v) => v.id === view)?.label}`"
+            :data-cursor="canZoom ? 'Zoom' : undefined"
             @pointermove="onZoomMove"
             @pointerleave="zooming = false"
           >
-            <div class="gallery__figure" :style="{ transformOrigin: zoomOrigin }">
-              <!-- A foto é a vista frontal; costas/detalhe continuam procedurais · the photo is the front view -->
-              <ProductImage v-if="view === 'front'" :product="product" />
-              <GarmentFigure v-else :seed="product.id" :view="view" />
+            <div class="gallery__zoom" :style="{ transformOrigin: zoomOrigin }">
+              <Transition name="view" mode="out-in">
+                <div :key="view" class="gallery__figure">
+                  <!-- A foto é a vista frontal; costas/detalhe continuam procedurais · the photo is the front view -->
+                  <ProductImage v-if="view === 'front'" :product="product" eager />
+                  <GarmentFigure v-else :seed="product.id" :view="view" />
+                </div>
+              </Transition>
             </div>
           </div>
-          <div class="gallery__thumbs" role="tablist" aria-label="Vistas do artigo">
+
+          <div class="gallery__thumbs" role="tablist" aria-label="Vistas do artigo" aria-orientation="vertical">
             <button
-              v-for="v in VIEWS"
+              v-for="(v, i) in VIEWS"
               :key="v.id"
+              :ref="(el) => { if (el) tabs[i] = el as HTMLButtonElement }"
               type="button"
               role="tab"
               class="gallery__thumb"
+              aria-controls="gallery-panel"
               :aria-selected="view === v.id"
+              :tabindex="view === v.id ? 0 : -1"
               @click="view = v.id"
+              @keydown="onTabKey($event, i)"
             >
               <span class="gallery__thumb-img">
                 <ProductImage v-if="v.id === 'front'" :product="product" variant="thumb" />
                 <GarmentFigure v-else :seed="product.id" :view="v.id" />
               </span>
-              <span class="gallery__thumb-label kicker">{{ v.label }}</span>
+              <span class="gallery__thumb-label micro">{{ v.label }}</span>
             </button>
           </div>
         </div>
@@ -253,11 +294,12 @@ async function submitReview(): Promise<void> {
             </ol>
           </nav>
 
-          <p class="kicker panel__cat">{{ product.category_name }}</p>
           <h1 class="panel__title">{{ product.name }}</h1>
-          <span v-if="product.sku" class="mono panel__sku">SKU {{ product.sku }}</span>
 
-          <p class="panel__price num">{{ formatPrice(product.price) }}</p>
+          <div class="panel__buy">
+            <p class="panel__price num">{{ formatPrice(product.price) }}</p>
+            <span v-if="product.sku" class="mono panel__sku">{{ product.sku }}</span>
+          </div>
           <p class="panel__tax">IVA incluído · Envio gratuito acima de 75€</p>
 
           <p v-if="state === 'ok'" class="stock stock--ok">
@@ -297,7 +339,12 @@ async function submitReview(): Promise<void> {
               @click="addToBag"
             >
               <template v-if="state === 'out'">Esgotado</template>
-              <template v-else-if="justAdded">Adicionado ✓</template>
+              <template v-else-if="justAdded">
+                Adicionado
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" />
+                </svg>
+              </template>
               <template v-else>Adicionar ao saco</template>
             </button>
             <button
@@ -313,9 +360,8 @@ async function submitReview(): Promise<void> {
           <div class="accordions">
             <AccordionItem title="Descrição e ajuste" open>
               <p v-if="product.description" class="prose">{{ product.description }}</p>
-              <p v-else class="prose">
-                Corte oversized com ombro descaído e comprimento ligeiramente acima da anca. Gola
-                canelada que mantém a forma lavagem após lavagem.
+              <p v-else-if="!attributes.length" class="prose prose--muted">
+                Este artigo ainda não tem descrição.
               </p>
               <dl v-if="attributes.length" class="attrs">
                 <template v-for="[k, v] in attributes" :key="k">
@@ -345,9 +391,9 @@ async function submitReview(): Promise<void> {
       <!-- Reviews -->
       <section class="reviews" aria-labelledby="reviews-title">
         <aside class="reviews__summary">
-          <h2 id="reviews-title" class="reviews__title">Avaliações</h2>
+          <h2 id="reviews-title" v-reveal="'lines'" class="reviews__title">Avaliações</h2>
           <template v-if="reviewsStatus === 'loading' && !reviewsData">
-            <div class="skeleton" style="width: 96px; height: 48px" aria-hidden="true" />
+            <div class="skeleton" style="width: 96px; height: 64px" aria-hidden="true" />
           </template>
           <template v-else-if="reviews.length">
             <p class="reviews__avg num">{{ average.toFixed(1).replace('.', ',') }}</p>
@@ -358,7 +404,9 @@ async function submitReview(): Promise<void> {
             </p>
             <ul class="breakdown">
               <li v-for="row in breakdown" :key="row.stars" class="breakdown__row">
-                <span class="num">{{ row.stars }} ★</span>
+                <span class="num">
+                  {{ row.stars }}<span class="sr-only"> {{ row.stars === 1 ? 'estrela' : 'estrelas' }}</span>
+                </span>
                 <span class="breakdown__track"><span class="breakdown__fill" :style="{ width: `${row.pct}%` }" /></span>
                 <span class="num breakdown__n">{{ row.n }}</span>
               </li>
@@ -369,7 +417,7 @@ async function submitReview(): Promise<void> {
 
         <div class="reviews__main">
           <ul v-if="reviews.length" class="review-list">
-            <li v-for="rev in reviews" :key="rev.id" class="review">
+            <li v-for="rev in reviews" :key="rev.id" v-reveal class="review">
               <div class="review__top">
                 <StarRating :model-value="rev.rating ?? 0" readonly :size="14" />
                 <time class="review__date" :datetime="rev.created_at">{{ formatDate(rev.created_at) }}</time>
@@ -377,7 +425,13 @@ async function submitReview(): Promise<void> {
               <h3 v-if="rev.title" class="review__title">{{ rev.title }}</h3>
               <p v-if="rev.comment" class="review__body">{{ rev.comment }}</p>
               <p class="review__author">
-                {{ rev.customer_username }} · <span class="review__verified">✓ Compra verificada</span>
+                {{ rev.customer_username }} ·
+                <span class="review__verified">
+                  <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" />
+                  </svg>
+                  Compra verificada
+                </span>
               </p>
             </li>
           </ul>
@@ -449,19 +503,18 @@ async function submitReview(): Promise<void> {
 
 <style scoped>
 .pdp {
-  padding-top: var(--s-8);
+  padding-top: var(--s-6);
 }
 .pdp__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: var(--s-16);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  column-gap: clamp(32px, 7vw, 128px);
   align-items: start;
 }
 
 /* Skeleton */
 .pdp__sk-media {
   aspect-ratio: 4 / 5;
-  border-radius: var(--r-md);
 }
 .pdp__sk-panel {
   display: flex;
@@ -474,46 +527,103 @@ async function submitReview(): Promise<void> {
   gap: var(--s-2);
 }
 .pdp__sk-size {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
 }
 
-/* Gallery */
+/* ---------- Gallery ---------- */
 .gallery {
   position: sticky;
-  top: calc(var(--header-h) + var(--s-8));
+  top: calc(var(--header-h) + var(--s-6));
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+.gallery--sk {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: calc(72px + var(--s-4));
 }
 .gallery__stage {
   position: relative;
+  grid-column: 2;
+  grid-row: 1;
   aspect-ratio: 4 / 5;
+  /* Cabe sempre no ecrã: a galeria fixa nunca fica mais alta do que a janela. */
+  max-height: calc(100vh - var(--header-h) - var(--s-12));
+  width: 100%;
   overflow: hidden;
-  background: var(--c-sunken);
-  border-radius: var(--r-md);
+  background: var(--c-media);
+  /* A moldura abre de baixo para cima; durante a transição partilhada fica quieta. */
+  animation: stage-in 1000ms var(--ease-out) both;
+}
+.is-morphing .gallery__stage {
+  animation: none;
+}
+@keyframes stage-in {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
 }
 .gallery__stage.can-zoom {
   cursor: zoom-in;
+}
+.gallery__zoom {
+  position: absolute;
+  inset: 0;
+  transition: transform 700ms var(--ease-out);
+}
+.gallery__stage.is-zooming .gallery__zoom {
+  transform: scale(1.9);
 }
 .gallery__figure {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 11%;
-  transition: transform var(--d-base) var(--ease-std);
+  padding: 4% 13%;
 }
-.gallery__stage.is-zooming .gallery__figure {
-  transform: scale(1.6);
+.gallery__figure :deep(.garment) {
+  max-height: 100%;
+  filter: drop-shadow(0 28px 24px var(--c-shadow));
 }
+.gallery__figure:has(.product-image) {
+  padding: 0;
+}
+.gallery__figure :deep(.product-image__img) {
+  object-fit: cover;
+}
+.view-enter-active {
+  transition:
+    opacity 320ms var(--ease-std),
+    transform 520ms var(--ease-out);
+}
+.view-leave-active {
+  transition: opacity 140ms var(--ease-in);
+}
+.view-enter-from {
+  opacity: 0;
+  transform: scale(1.04);
+}
+.view-leave-to {
+  opacity: 0;
+}
+
 .gallery__thumbs {
+  grid-column: 1;
+  grid-row: 1;
   display: flex;
+  flex-direction: column;
   gap: var(--s-3);
-  margin-top: var(--s-3);
 }
 .gallery__thumb {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--s-2);
+  align-items: flex-start;
+  gap: var(--s-1);
   padding: 0;
   border: none;
   background: none;
@@ -526,16 +636,19 @@ async function submitReview(): Promise<void> {
   height: 90px;
   padding: var(--s-2);
   overflow: hidden;
-  background: var(--c-sunken);
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  transition: border-color var(--d-base) var(--ease-std);
+  background: var(--c-media);
+  box-shadow: inset 0 0 0 1px transparent;
+  opacity: 0.6;
+  transition:
+    opacity var(--d-base) var(--ease-std),
+    box-shadow var(--d-base) var(--ease-std);
 }
 .gallery__thumb:hover .gallery__thumb-img {
-  border-color: var(--c-border-strong);
+  opacity: 1;
 }
 .gallery__thumb[aria-selected='true'] .gallery__thumb-img {
-  border-color: var(--c-ink);
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--c-night);
 }
 .gallery__thumb-label {
   color: var(--c-muted);
@@ -544,15 +657,22 @@ async function submitReview(): Promise<void> {
   color: var(--c-ink);
 }
 
-/* Panel */
+/* ---------- Panel ---------- */
+.panel {
+  padding-top: var(--s-2);
+}
 .crumbs ol {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
-  font-size: 13px;
-  line-height: 20px;
+  gap: 0 var(--s-2);
+  font-size: var(--t-caption);
   color: var(--c-muted);
+}
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
 .crumbs li + li::before {
   content: '/';
@@ -564,44 +684,46 @@ async function submitReview(): Promise<void> {
 }
 .crumbs a:hover {
   color: var(--c-ink);
+  text-decoration: underline;
 }
 .crumbs [aria-current] {
   color: var(--c-ink);
 }
-.panel__cat {
-  margin-top: var(--s-8);
-  color: var(--c-muted);
-}
 .panel__title {
-  margin-top: var(--s-2);
-  font-size: clamp(28px, 4vw, 40px);
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  margin-top: var(--s-5);
+  font-family: var(--font-display);
+  font-size: var(--t-h1);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-.panel__sku {
-  display: inline-block;
-  margin-top: var(--s-4);
-  padding: var(--s-1) var(--s-2);
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
-  color: var(--c-muted);
+.panel__buy {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-6);
 }
 .panel__price {
-  margin-top: var(--s-6);
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.panel__sku {
+  color: var(--c-muted);
 }
 .panel__tax {
   margin-top: var(--s-1);
-  font-size: 13px;
+  font-size: var(--t-caption);
   color: var(--c-muted);
 }
 
 .stock {
-  margin-top: var(--s-6);
-  font-size: 14px;
+  margin-top: var(--s-5);
+  font-size: var(--t-small);
   line-height: 20px;
 }
 .stock--ok {
@@ -619,7 +741,6 @@ async function submitReview(): Promise<void> {
 .stock--low,
 .stock--out {
   padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-md);
 }
 .stock--low {
   background: var(--c-caution-tint);
@@ -631,8 +752,11 @@ async function submitReview(): Promise<void> {
   font-weight: 500;
 }
 
+/* Tamanho e compra: sem animações de entrada, respondem ao primeiro toque. */
 .sizes {
   margin-top: var(--s-8);
+  padding-top: var(--s-6);
+  border-top: 1px solid var(--c-border);
 }
 .sizes__head {
   display: flex;
@@ -641,28 +765,28 @@ async function submitReview(): Promise<void> {
   margin-bottom: var(--s-3);
 }
 .sizes__label {
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--c-ink-2);
 }
 .sizes__grid {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--s-2);
 }
 .size {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  height: 52px;
   border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  font-size: 13px;
+  background: transparent;
+  font-size: var(--t-caption);
   font-weight: 600;
+  letter-spacing: 0.06em;
   cursor: pointer;
   transition:
-    background-color var(--d-base) var(--ease-std),
-    border-color var(--d-base) var(--ease-std),
-    color var(--d-base) var(--ease-std);
+    background-color var(--d-fast) var(--ease-std),
+    border-color var(--d-fast) var(--ease-std),
+    color var(--d-fast) var(--ease-std);
 }
 .size:hover {
   border-color: var(--c-ink);
@@ -674,21 +798,21 @@ async function submitReview(): Promise<void> {
 }
 .size:has(input:focus-visible) {
   outline: 2px solid var(--c-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .qty {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--s-3);
-  margin-top: var(--s-6);
+  margin-top: var(--s-5);
 }
 .ctas {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
-  margin-top: var(--s-8);
+  gap: var(--s-2);
+  margin-top: var(--s-6);
 }
 .accordions {
   margin-top: var(--s-10);
@@ -696,12 +820,15 @@ async function submitReview(): Promise<void> {
 .prose {
   max-width: 60ch;
 }
+.prose--muted {
+  color: var(--c-muted);
+}
 .attrs {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: var(--s-1) var(--s-4);
   margin-top: var(--s-4);
-  font-size: 13px;
+  font-size: var(--t-caption);
 }
 .attrs dt {
   color: var(--c-muted);
@@ -713,31 +840,34 @@ async function submitReview(): Promise<void> {
   gap: var(--s-1);
 }
 
-/* Reviews */
+/* ---------- Reviews ---------- */
 .reviews {
   display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: var(--s-16);
-  margin-top: var(--s-24);
-  padding-top: var(--s-16);
-  border-top: 1px solid var(--c-border);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  column-gap: clamp(32px, 7vw, 128px);
+  margin-top: var(--space-section);
+  padding-top: var(--s-10);
+  border-top: 1px solid var(--c-ink);
 }
 .reviews__title {
-  font-size: 24px;
-  line-height: 30px;
-  letter-spacing: -0.02em;
-  margin-bottom: var(--s-6);
+  font-family: var(--font-display);
+  font-size: var(--t-display);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin-bottom: var(--s-8);
 }
 .reviews__avg {
-  font-size: 48px;
-  line-height: 52px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  line-height: 1;
+  font-weight: 400;
   letter-spacing: -0.03em;
-  margin-bottom: var(--s-2);
+  margin-bottom: var(--s-3);
 }
 .reviews__count {
   margin-top: var(--s-2);
-  font-size: 13px;
+  font-size: var(--t-caption);
   line-height: 20px;
   color: var(--c-muted);
 }
@@ -745,19 +875,19 @@ async function submitReview(): Promise<void> {
   list-style: none;
   display: grid;
   gap: var(--s-2);
+  max-width: 320px;
   margin-top: var(--s-6);
 }
 .breakdown__row {
   display: grid;
-  grid-template-columns: 32px 1fr 24px;
+  grid-template-columns: 16px 1fr 24px;
   align-items: center;
   gap: var(--s-3);
-  font-size: 13px;
+  font-size: var(--t-caption);
 }
 .breakdown__track {
-  height: 4px;
-  background: var(--c-sunken);
-  border-radius: var(--r-sm);
+  height: 2px;
+  background: var(--c-border);
   overflow: hidden;
 }
 .breakdown__fill {
@@ -785,25 +915,30 @@ async function submitReview(): Promise<void> {
   align-items: center;
 }
 .review__date {
-  font-size: 13px;
+  font-size: var(--t-caption);
   color: var(--c-muted);
 }
 .review__title {
   margin-top: var(--s-3);
-  font-size: 15px;
-  line-height: 22px;
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  font-weight: 400;
+  line-height: 1.2;
 }
 .review__body {
-  margin-top: var(--s-1);
+  margin-top: var(--s-2);
   color: var(--c-ink-2);
   max-width: 65ch;
 }
 .review__author {
   margin-top: var(--s-3);
-  font-size: 13px;
+  font-size: var(--t-caption);
   color: var(--c-muted);
 }
 .review__verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
   color: var(--c-positive);
 }
 .reviews__empty,
@@ -811,9 +946,8 @@ async function submitReview(): Promise<void> {
   color: var(--c-muted);
 }
 .review-login a {
-  color: var(--c-accent-ink);
+  color: var(--c-ink);
   text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .review-login {
   margin-top: var(--s-8);
@@ -823,8 +957,10 @@ async function submitReview(): Promise<void> {
   max-width: 560px;
 }
 .review-form__title {
-  font-size: 18px;
-  line-height: 26px;
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  font-weight: 400;
+  line-height: 1.2;
   margin-bottom: var(--s-4);
 }
 .review-form form {
@@ -842,14 +978,29 @@ async function submitReview(): Promise<void> {
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .pdp__layout,
   .reviews {
-    grid-template-columns: 1fr;
-    gap: var(--s-8);
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-8);
   }
   .gallery {
     position: static;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gallery--sk {
+    padding-left: 0;
+  }
+  .gallery__stage,
+  .gallery__thumbs {
+    grid-column: 1;
+  }
+  .gallery__stage {
+    max-height: none;
+  }
+  .gallery__thumbs {
+    grid-row: 2;
+    flex-direction: row;
   }
   .sticky-cta {
     position: fixed;
@@ -861,8 +1012,8 @@ async function submitReview(): Promise<void> {
     align-items: center;
     justify-content: space-between;
     gap: var(--s-4);
-    height: 64px;
-    padding: 0 var(--gutter);
+    min-height: 68px;
+    padding: var(--s-2) var(--gutter);
     background: var(--c-surface);
     border-top: 1px solid var(--c-border);
   }
@@ -873,14 +1024,18 @@ async function submitReview(): Promise<void> {
   }
   .sticky-cta__name {
     overflow: hidden;
-    font-size: 13px;
+    font-size: var(--t-caption);
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .sticky-cta__price {
-    font-size: 13px;
+    font-size: var(--t-caption);
     color: var(--c-muted);
+  }
+  .sticky-cta .btn {
+    flex-shrink: 0;
+    padding-inline: var(--s-4);
   }
 }
 .sticky-enter-active,
@@ -890,5 +1045,15 @@ async function submitReview(): Promise<void> {
 .sticky-enter-from,
 .sticky-leave-to {
   transform: translateY(100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery__stage {
+    animation: none;
+  }
+  .gallery__zoom,
+  .view-enter-active,
+  .view-leave-active {
+    transition: none;
+  }
 }
 </style>
