@@ -85,13 +85,12 @@ async function handleSubmit(): Promise<void> {
   <div class="login">
     <!-- Editorial side: brand, garments, why sign in -->
     <aside class="login__brand" aria-hidden="true">
-      <p class="kicker login__eyebrow">Conta ISLA</p>
       <p class="login__statement">Peças feitas para durar. Encomendas que acompanhas.</p>
 
       <div class="login__rack">
         <span class="login__garment login__garment--back"><GarmentFigure :seed="3" view="back" /></span>
         <span class="login__garment login__garment--mid"><GarmentFigure :seed="1" /></span>
-        <span class="login__garment login__garment--front"><GarmentFigure :seed="0" /></span>
+        <span class="login__garment login__garment--front"><GarmentFigure :seed="4" /></span>
       </div>
 
       <ul class="login__perks">
@@ -184,11 +183,10 @@ async function handleSubmit(): Promise<void> {
 <style scoped>
 .login {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  max-width: var(--w-page);
-  min-height: min(720px, calc(100vh - var(--header-h) - 32px));
-  margin: var(--s-8) auto 0;
-  padding-inline: var(--gutter);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  min-height: min(780px, calc(100vh - var(--header-h) - 32px));
+  /* Encosta ao rodapé: o lado editorial e o rodapé são o mesmo bloco escuro. */
+  margin-bottom: calc(var(--space-section) * -1);
 }
 
 /* ---------- Brand side ---------- */
@@ -196,22 +194,19 @@ async function handleSubmit(): Promise<void> {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--s-12);
+  padding: clamp(32px, 5vw, 80px) var(--gutter);
   overflow: hidden;
-  background: var(--c-ink);
-  color: var(--c-on-ink);
-  border-radius: var(--r-md) 0 0 var(--r-md);
-}
-.login__eyebrow {
-  color: var(--c-on-ink-muted);
+  background: var(--c-night);
+  color: var(--c-on-night);
 }
 .login__statement {
   max-width: 14ch;
-  margin-top: var(--s-4);
-  font-size: clamp(32px, 3.6vw, 48px);
-  line-height: 1.02;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display);
+  font-size: var(--t-h1);
+  line-height: 0.98;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 .login__rack {
   position: relative;
@@ -224,7 +219,7 @@ async function handleSubmit(): Promise<void> {
   bottom: 0;
   width: 46%;
   max-width: 240px;
-  filter: drop-shadow(0 24px 32px rgb(0 0 0 / 0.35));
+  filter: drop-shadow(0 24px 32px rgb(0 0 0 / 0.45));
 }
 .login__garment--back {
   left: 4%;
@@ -247,10 +242,10 @@ async function handleSubmit(): Promise<void> {
   display: grid;
   gap: var(--s-3);
   padding-top: var(--s-6);
-  border-top: 1px solid var(--c-on-ink-rule);
+  border-top: 1px solid var(--c-on-night-rule);
   font-size: 14px;
   line-height: 20px;
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
 }
 .login__perks li {
   display: flex;
@@ -260,26 +255,25 @@ async function handleSubmit(): Promise<void> {
 .login__perks svg {
   flex-shrink: 0;
   margin-top: 3px;
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
 }
 
 /* ---------- Form side ---------- */
 .login__panel {
   display: grid;
   place-items: center;
-  padding: var(--s-12) var(--s-8);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-left: none;
-  border-radius: 0 var(--r-md) var(--r-md) 0;
+  padding: var(--s-12) var(--gutter);
+  background: var(--c-canvas);
 }
 .login__inner {
   width: 100%;
   max-width: 380px;
 }
 .login__title {
-  font-size: clamp(28px, 3vw, 36px);
-  line-height: 1.1;
+  font-family: var(--font-display);
+  font-size: var(--t-h1);
+  font-weight: 400;
+  line-height: 0.98;
   letter-spacing: -0.03em;
 }
 .login__lede {
@@ -298,7 +292,7 @@ async function handleSubmit(): Promise<void> {
   margin-top: var(--s-8);
 }
 .login__input {
-  height: 52px;
+  height: 56px;
   padding: 0 var(--s-4);
 }
 .login__form .btn {
@@ -316,10 +310,9 @@ async function handleSubmit(): Promise<void> {
   top: 50%;
   right: var(--s-2);
   transform: translateY(-50%);
-  height: 36px;
+  height: 44px;
   padding: 0 var(--s-3);
   border: none;
-  border-radius: var(--r-sm);
   background: none;
   font: inherit;
   font-size: 12px;
@@ -336,7 +329,7 @@ async function handleSubmit(): Promise<void> {
 .spinner {
   width: 14px;
   height: 14px;
-  border: 1.5px solid rgb(255 255 255 / 0.3);
+  border: 1.5px solid var(--c-on-ink-rule);
   border-top-color: var(--c-on-ink);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
@@ -373,12 +366,11 @@ async function handleSubmit(): Promise<void> {
   color: var(--c-ink);
 }
 .demo__sep {
-  color: var(--c-faint);
+  color: var(--c-muted);
 }
 .demo__fill {
-  height: 36px;
+  min-height: 44px;
   padding: 0 var(--s-4);
-  font-size: 13px;
 }
 
 /* ---------- Responsive ---------- */
@@ -386,38 +378,21 @@ async function handleSubmit(): Promise<void> {
   .login {
     grid-template-columns: 1fr;
     min-height: 0;
-    margin-top: var(--s-6);
+    margin-bottom: 0;
   }
   .login__brand {
-    padding: var(--s-8);
-    border-radius: var(--r-md) var(--r-md) 0 0;
+    padding: var(--s-8) var(--gutter);
   }
   .login__rack,
   .login__perks {
     display: none;
   }
   .login__statement {
-    max-width: 20ch;
-    font-size: 28px;
+    max-width: 18ch;
+    font-size: var(--t-h1);
   }
   .login__panel {
-    padding: var(--s-8) var(--s-6);
-    border-left: 1px solid var(--c-border);
-    border-top: none;
-    border-radius: 0 0 var(--r-md) var(--r-md);
-  }
-}
-@media (max-width: 640px) {
-  .login {
-    padding-inline: 0;
-    margin-top: 0;
-  }
-  .login__brand,
-  .login__panel {
-    border-radius: 0;
-  }
-  .login__panel {
-    border-inline: none;
+    padding: var(--s-10) var(--gutter) var(--s-16);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -238,7 +238,7 @@ async function pay(order: Order): Promise<void> {
           :disabled="!data.previous || refreshing"
           @click="goTo(page - 1)"
         >
-          <span aria-hidden="true">‹</span> Anteriores
+          Anteriores
         </button>
         <span class="pagination__label num">Página {{ page }} de {{ totalPages }}</span>
         <button
@@ -247,7 +247,7 @@ async function pay(order: Order): Promise<void> {
           :disabled="!data.next || refreshing"
           @click="goTo(page + 1)"
         >
-          Seguintes <span aria-hidden="true">›</span>
+          Seguintes
         </button>
       </nav>
     </template>
@@ -261,7 +261,7 @@ async function pay(order: Order): Promise<void> {
 }
 .orders__head {
   display: flex;
-  margin-bottom: var(--s-6);
+  margin-bottom: var(--s-8);
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-4);
@@ -283,11 +283,10 @@ async function pay(order: Order): Promise<void> {
 }
 .filter {
   flex-shrink: 0;
-  height: 36px;
+  height: 44px;
   padding: 0 var(--s-4);
   border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
+  background: transparent;
   color: var(--c-ink);
   font-family: inherit;
   cursor: pointer;
@@ -321,9 +320,11 @@ async function pay(order: Order): Promise<void> {
   color: var(--c-muted);
 }
 .orders__title {
-  font-size: clamp(28px, 4vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: var(--t-h1);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
 }
 .orders__toasts:not(:empty),
 .orders__error {
@@ -333,13 +334,11 @@ async function pay(order: Order): Promise<void> {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
 }
+/* Livro de encomendas: cada uma é uma entrada com um filete por cima, não um cartão. */
 .card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  padding: var(--s-6);
+  padding: var(--s-8) 0 var(--s-10);
+  border-top: 1px solid var(--c-ink);
 }
 .card__head {
   display: flex;
@@ -350,9 +349,11 @@ async function pay(order: Order): Promise<void> {
   border-bottom: 1px solid var(--c-border);
 }
 .card__title {
-  font-size: 18px;
-  line-height: 26px;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 .card__date {
   font-size: 13px;
@@ -360,8 +361,8 @@ async function pay(order: Order): Promise<void> {
 }
 .card__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: var(--s-10);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: clamp(32px, 6vw, 96px);
   padding-top: var(--s-5);
 }
 .card__main {
@@ -412,9 +413,7 @@ async function pay(order: Order): Promise<void> {
 .card__foot {
   display: flex;
   justify-content: flex-end;
-  margin-top: var(--s-5);
-  padding-top: var(--s-5);
-  border-top: 1px solid var(--c-border);
+  margin-top: var(--s-6);
 }
 
 /* Skeleton */
