@@ -13,6 +13,10 @@ const PAYMENTS = ['Visa', 'Mastercard', 'Multibanco', 'MB Way'] as const
 
 <template>
   <footer class="footer">
+    <div class="container footer__mast" aria-hidden="true">
+      <p class="footer__wordmark"><span>ISLA</span> <em>Studio</em></p>
+    </div>
+
     <div class="container footer__grid">
       <nav class="footer__col" aria-labelledby="ft-shop">
         <h2 id="ft-shop" class="kicker footer__heading">Loja</h2>
@@ -68,57 +72,80 @@ const PAYMENTS = ['Visa', 'Mastercard', 'Multibanco', 'MB Way'] as const
 
 <style scoped>
 .footer {
-  margin-top: var(--s-24);
+  margin-top: var(--space-section);
   padding-top: var(--s-16);
-  background: var(--c-ink);
-  color: var(--c-on-ink);
+  background: var(--c-night);
+  color: var(--c-on-night);
+}
+.footer__mast {
+  padding-bottom: var(--s-12);
+  overflow: hidden;
+}
+.footer__wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 15.5vw, 17rem);
+  line-height: 0.82;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.footer__wordmark span {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.footer__wordmark em {
+  color: var(--c-accent);
 }
 .footer__grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1.2fr 1.4fr;
   gap: var(--s-10);
+  padding-top: var(--s-12);
   padding-bottom: var(--s-16);
+  border-top: 1px solid var(--c-on-night-rule);
 }
 .footer__heading {
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
   margin-bottom: var(--s-4);
   font-weight: 600;
 }
 .footer__col ul {
   list-style: none;
   display: grid;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 .footer__col a,
 .footer__link-btn {
-  color: var(--c-on-ink);
-  font-size: 14px;
-  line-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--c-on-night);
+  font-size: var(--t-small);
 }
 .footer__col a:hover,
 .footer__link-btn:hover {
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
   text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .footer__link-btn {
   padding: 0;
   border: none;
   background: none;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-small);
   cursor: pointer;
 }
 .footer__text {
-  font-size: 14px;
-  line-height: 24px;
-  color: var(--c-on-ink-muted);
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: var(--t-small);
+  color: var(--c-on-night-muted);
 }
 .footer__about {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--c-on-ink-muted);
-  max-width: 32ch;
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--c-on-night-muted);
+  max-width: 34ch;
 }
 .footer__bottom {
   display: flex;
@@ -127,28 +154,32 @@ const PAYMENTS = ['Visa', 'Mastercard', 'Multibanco', 'MB Way'] as const
   gap: var(--s-4);
   flex-wrap: wrap;
   padding-block: var(--s-6);
-  border-top: 1px solid var(--c-on-ink-rule);
+  border-top: 1px solid var(--c-on-night-rule);
 }
 .footer__copy {
-  font-size: 13px;
-  color: var(--c-on-ink-muted);
+  font-size: var(--t-caption);
+  color: var(--c-on-night-muted);
 }
 .footer__payments {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  gap: var(--s-4);
 }
 .footer__payments li {
-  padding: var(--s-1) var(--s-2);
-  border: 1px solid var(--c-on-ink-rule);
-  border-radius: var(--r-sm);
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
 }
-
+.footer :deep(:focus-visible) {
+  outline-color: var(--c-on-night);
+}
 @media (max-width: 900px) {
   .footer__grid {
     grid-template-columns: 1fr 1fr;
+  }
+  .footer__col a,
+  .footer__link-btn,
+  .footer__text {
+    min-height: 44px;
   }
 }
 @media (max-width: 640px) {

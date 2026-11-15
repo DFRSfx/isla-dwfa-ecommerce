@@ -41,6 +41,7 @@
   --c-on-night: #f4f2ec;
   --c-on-night-muted: #a8a39a;
   --c-on-night-rule: rgb(244 242 236 / 0.16);
+  --c-on-night-negative: #f0958a;
 
   /* Fabric tones for procedural garments */
   --fabric-0: #1f1f1d;

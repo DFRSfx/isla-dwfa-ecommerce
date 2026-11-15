@@ -60,7 +60,6 @@ async function copy(): Promise<void> {
 
 <template>
   <div class="nl">
-    <p class="kicker nl__kicker">Newsletter</p>
     <h3 class="nl__title">10% na primeira encomenda</h3>
 
     <div v-if="subscribed" class="nl__done" role="status">
@@ -97,11 +96,11 @@ async function copy(): Promise<void> {
 
 <style scoped>
 .nl__kicker {
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
   margin-bottom: var(--s-3);
 }
 .nl__title {
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
   font-size: 18px;
   line-height: 26px;
   letter-spacing: -0.01em;
@@ -111,13 +110,13 @@ async function copy(): Promise<void> {
   margin-top: var(--s-2);
   font-size: 13px;
   line-height: 20px;
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
 }
 .nl__row {
   display: flex;
   align-items: stretch;
   margin-top: var(--s-4);
-  border-bottom: 1px solid var(--c-on-ink);
+  border-bottom: 1px solid var(--c-on-night);
 }
 .nl__input {
   flex: 1;
@@ -125,25 +124,25 @@ async function copy(): Promise<void> {
   height: 44px;
   border: none;
   background: transparent;
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
   font: inherit;
   font-size: 14px;
 }
 .nl__input::placeholder {
-  color: var(--c-on-ink-muted);
+  color: var(--c-on-night-muted);
 }
 .nl__input:focus {
   outline: none;
 }
 .nl__row:focus-within {
-  border-bottom-color: var(--c-on-ink);
-  box-shadow: 0 1px 0 var(--c-on-ink);
+  border-bottom-color: var(--c-on-night);
+  box-shadow: 0 1px 0 var(--c-on-night);
 }
 .nl__submit,
 .nl__copy {
   border: none;
   background: none;
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -160,7 +159,7 @@ async function copy(): Promise<void> {
 .nl__error {
   margin-top: var(--s-2);
   font-size: 13px;
-  color: var(--c-negative-tint);
+  color: var(--c-on-night-negative);
 }
 .nl__code {
   display: flex;
@@ -168,11 +167,11 @@ async function copy(): Promise<void> {
   justify-content: space-between;
   margin-top: var(--s-3);
   padding: var(--s-3) var(--s-4);
-  border: 1px dashed var(--c-on-ink-muted);
+  border: 1px dashed var(--c-on-night-muted);
   border-radius: var(--r-md);
 }
 .nl__code code {
-  color: var(--c-on-ink);
+  color: var(--c-on-night);
   font-size: 14px;
   letter-spacing: 0.16em;
 }

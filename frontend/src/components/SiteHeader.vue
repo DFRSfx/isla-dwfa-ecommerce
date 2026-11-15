@@ -39,7 +39,6 @@ function onGlobalKey(e: KeyboardEvent): void {
 
 onMounted(() => document.addEventListener('keydown', onGlobalKey))
 onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
-
 </script>
 
 <template>
@@ -55,12 +54,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
           @click="menuOpen = !menuOpen"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path
-              v-if="!menuOpen"
-              d="M2 5h14M2 9h14M2 13h14"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
+            <path v-if="!menuOpen" d="M2 6h14M2 12h14" stroke="currentColor" stroke-width="1.5" />
             <path v-else d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.5" />
           </svg>
         </button>
@@ -80,7 +74,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
       </div>
 
       <RouterLink :to="{ name: 'products' }" class="logo" aria-label="ISLA Studio, página inicial">
-        ISLA STUDIO
+        <span class="logo__isla">ISLA</span> <span class="logo__studio">Studio</span>
       </RouterLink>
 
       <div class="header__right">
@@ -105,11 +99,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
 
         <button
           type="button"
-          class="icon-btn cart-btn"
+          class="cart-btn"
           :aria-label="`Abrir saco, ${cart.totalItemsCount} ${cart.totalItemsCount === 1 ? 'artigo' : 'artigos'}`"
+          aria-haspopup="dialog"
           @click="cart.open()"
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <span class="cart-btn__label kicker" aria-hidden="true">Saco</span>
+          <svg class="cart-btn__icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <path
               d="M4 7h12l-1 11H5L4 7zM7 7V5.5a3 3 0 0 1 6 0V7"
               fill="none"
@@ -154,7 +150,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
   position: sticky;
   top: 0;
   z-index: 40;
-  background: var(--c-surface);
+  background: var(--c-canvas);
   border-bottom: 1px solid var(--c-border);
 }
 .header__bar {
@@ -173,11 +169,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
 }
 .header__nav {
   display: flex;
-  gap: var(--s-6);
+  gap: var(--s-8);
 }
 .nav-link {
   position: relative;
-  padding: var(--s-2) 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--c-ink);
 }
 .nav-link::after {
@@ -185,12 +183,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 2px;
+  bottom: 10px;
   height: 1px;
   background: currentColor;
   transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--d-base) var(--ease-std);
+  transform-origin: right;
+  transition: transform var(--d-slow) var(--ease-out);
 }
 .nav-link:hover {
   color: var(--c-ink);
@@ -198,57 +196,62 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
 .nav-link:hover::after,
 .nav-link.is-active::after {
   transform: scaleX(1);
+  transform-origin: left;
 }
 
+/* Wordmark: caixa alta didone + itálico, como um cabeçalho de revista. */
 .logo {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28em;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1;
   color: var(--c-ink);
   white-space: nowrap;
-  /* Optical centring: trailing tracking would push the word left. */
-  margin-right: -0.28em;
 }
 .logo:hover {
   color: var(--c-ink);
+}
+.logo__isla {
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.logo__studio {
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .header__right {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--s-1);
+  gap: var(--s-2);
 }
 .search-trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
-  height: 36px;
-  width: 200px;
-  padding: 0 var(--s-2) 0 var(--s-3);
+  height: 44px;
+  padding: 0 var(--s-3);
   margin-right: var(--s-2);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-canvas);
-  color: var(--c-muted);
+  border: none;
+  background: transparent;
+  color: var(--c-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--t-label);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition:
-    border-color var(--d-fast) var(--ease-std),
-    color var(--d-fast) var(--ease-std);
+  transition: color var(--d-fast) var(--ease-std);
 }
 .search-trigger:hover {
-  border-color: var(--c-border-strong);
-  color: var(--c-ink);
+  color: var(--c-accent-ink);
 }
 .search-trigger svg {
   flex-shrink: 0;
-  color: var(--c-ink);
-}
-.search-trigger__label {
-  flex: 1;
-  text-align: left;
 }
 .search-trigger__kbd {
   display: grid;
@@ -256,10 +259,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
   min-width: 20px;
   height: 20px;
   border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem;
+  letter-spacing: 0;
   color: var(--c-muted);
 }
 
@@ -268,25 +270,38 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
   width: 88px;
   height: 32px;
   margin: 0 var(--s-1);
-  border-radius: 16px;
 }
 
 .cart-btn {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--s-1) 0 var(--s-3);
+  border: none;
+  background: transparent;
+  color: var(--c-ink);
+  cursor: pointer;
+  transition: color var(--d-fast) var(--ease-std);
+}
+.cart-btn:hover {
+  color: var(--c-accent-ink);
+}
+.cart-btn__icon {
+  display: none;
 }
 .cart-btn__badge {
-  position: absolute;
-  top: 5px;
-  right: 3px;
   display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
   background: var(--c-ink);
   color: var(--c-on-ink);
-  font-size: 10px;
+  font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1;
   animation: badge-bump 320ms var(--ease-press);
@@ -319,51 +334,80 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
   .header__nav {
     display: none;
   }
+  .header__right {
+    gap: 0;
+  }
+  .logo {
+    font-size: 1.25rem;
+  }
   .account-skeleton {
     width: 32px;
   }
   .search-trigger {
     width: 44px;
-    height: 44px;
     margin-right: 0;
     padding: 0;
     justify-content: center;
-    border-color: transparent;
-    background: transparent;
   }
   .search-trigger__label,
   .search-trigger__kbd {
     display: none;
   }
+  .cart-btn {
+    justify-content: center;
+    padding: 0;
+  }
+  .cart-btn__label {
+    display: none;
+  }
+  .cart-btn__icon {
+    display: block;
+  }
+  .cart-btn__badge {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: 0.625rem;
+  }
   .mnav {
     display: flex;
     flex-direction: column;
-    padding: var(--s-4) var(--gutter) var(--s-6);
+    padding: var(--s-4) var(--gutter) var(--s-8);
     border-top: 1px solid var(--c-border);
-    background: var(--c-surface);
+    background: var(--c-canvas);
   }
   .mnav__search {
     display: flex;
     align-items: center;
     gap: var(--s-2);
-    height: 44px;
-    margin-bottom: var(--s-3);
+    height: 48px;
+    margin-bottom: var(--s-4);
     padding: 0 var(--s-3);
     border: 1px solid var(--c-border-strong);
-    border-radius: var(--r-md);
     background: var(--c-surface);
     color: var(--c-muted);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--t-small);
     text-align: left;
     cursor: pointer;
   }
   .mnav__link {
-    padding: var(--s-3) 0;
+    display: flex;
+    align-items: center;
+    min-height: 56px;
     border-bottom: 1px solid var(--c-border);
-    font-size: 15px;
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.1;
     color: var(--c-ink);
+  }
+}
+@media (max-width: 380px) {
+  .logo {
+    font-size: 1.125rem;
   }
 }
 .mnav-enter-active,
