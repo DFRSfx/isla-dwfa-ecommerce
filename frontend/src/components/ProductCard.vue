@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import type { Product } from '@/types'
 import { formatPrice } from '@/utils/format'
-import { badgeFor, SIZES, stockState, type Size } from '@/utils/product'
+import { badgeFor, CARD_IMAGE_VARIANT, SIZES, stockState, type Size } from '@/utils/product'
+import { MORPH_NAME, morphProductId } from '@/utils/pageMorph'
+import { vParallax } from '@/directives/motion'
 import ProductImage from '@/components/ProductImage.vue'
 
 const props = defineProps<{ product: Product }>()
@@ -16,9 +18,24 @@ const soldOut = computed(() => stockState(props.product) === 'out')
 const touchOpen = ref(false)
 const href = computed(() => `${import.meta.env.BASE_URL}products/${props.product.id}`)
 
+/* A grelha decide a resolução da fotografia (destaques pedem a de 1200 px). */
+const imageVariant = inject(CARD_IMAGE_VARIANT, 'thumb')
+
+/* Só o card clicado leva o nome da transição partilhada (tem de ser único na página). */
+const morphStyle = computed(() =>
+  morphProductId.value === props.product.id ? { viewTransitionName: MORPH_NAME } : undefined,
+)
+
 function quickAdd(size: Size): void {
   emit('quickAdd', props.product, size)
   touchOpen.value = false
+}
+
+function onLinkClick(e: MouseEvent): void {
+  // Ctrl/Cmd/Shift + clique: o browser abre o href real num separador novo.
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return
+  e.preventDefault()
+  emit('select', props.product.id)
 }
 </script>
 
@@ -28,9 +45,11 @@ function quickAdd(size: Size): void {
     :class="{ 'is-sold-out': soldOut, 'is-touch-open': touchOpen }"
     @click="emit('select', props.product.id)"
   >
-    <div class="card__media">
-      <div class="card__figure">
-        <ProductImage :product="props.product" variant="thumb" />
+    <div class="card__media" data-cursor="Ver" :style="morphStyle">
+      <div v-parallax="3" class="card__drift">
+        <div class="card__figure">
+          <ProductImage :product="props.product" :variant="imageVariant" />
+        </div>
       </div>
 
       <span v-if="badge" class="card__badge micro" :class="`card__badge--${badge.tone}`">
@@ -51,7 +70,7 @@ function quickAdd(size: Size): void {
         </button>
 
         <div class="card__quick" role="group" :aria-label="`Adição rápida ao saco: ${props.product.name}`" @click.stop>
-          <span class="card__quick-label kicker">Adição rápida</span>
+          <span class="card__quick-label micro">Adição rápida</span>
           <div class="card__sizes">
             <button
               v-for="s in SIZES"
@@ -69,17 +88,17 @@ function quickAdd(size: Size): void {
     </div>
 
     <div class="card__body">
-      <div class="card__meta">
-        <span class="kicker card__cat">{{ props.product.category_name }}</span>
-        <span v-if="props.product.sku" class="mono card__sku">{{ props.product.sku }}</span>
-      </div>
       <h3 class="card__name" :title="props.product.name">
         <!-- Plain anchor (real href for open-in-new-tab); navigation goes through `select`. -->
-        <a :href="href" class="card__link" @click.stop.prevent="emit('select', props.product.id)">
+        <a :href="href" class="card__link" @click.stop="onLinkClick">
           {{ props.product.name }}
         </a>
       </h3>
       <p class="card__price num">{{ formatPrice(props.product.price) }}</p>
+      <p class="card__meta">
+        <span class="card__cat">{{ props.product.category_name }}</span>
+        <span v-if="props.product.sku" class="mono card__sku">{{ props.product.sku }}</span>
+      </p>
     </div>
   </article>
 </template>
@@ -89,25 +108,36 @@ function quickAdd(size: Size): void {
   position: relative;
   display: flex;
   flex-direction: column;
+  height: 100%;
   cursor: pointer;
-  transition: transform var(--d-base) var(--ease-std);
 }
 .card__media {
   position: relative;
+  flex: 1 1 auto;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  background: var(--c-sunken);
-  border: 1px solid transparent;
-  border-radius: var(--r-md);
-  transition: border-color var(--d-base) var(--ease-std);
+  background: var(--c-media);
 }
+.card__drift,
 .card__figure {
   position: absolute;
   inset: 0;
+}
+.card__figure {
   display: grid;
   place-items: center;
-  padding: 0 15%;
-  transition: transform var(--d-slow) var(--ease-out);
+  padding: 6% 14%;
+  transition: transform 900ms var(--ease-out);
+}
+.card__figure :deep(.garment) {
+  filter: drop-shadow(0 14px 12px var(--c-shadow));
+}
+.card__figure :deep(.product-image__img) {
+  object-fit: cover;
+}
+/* Fotografia real ocupa a moldura toda; a figura procedural respira dentro dela. */
+.card__figure:has(.product-image) {
+  padding: 0;
 }
 .is-sold-out .card__figure {
   opacity: 0.4;
@@ -117,12 +147,11 @@ function quickAdd(size: Size): void {
   position: absolute;
   top: var(--s-3);
   left: var(--s-3);
-  padding: var(--s-1) var(--s-2);
-  border-radius: var(--r-sm);
+  padding: 5px var(--s-2);
 }
 .card__badge--new {
-  background: var(--c-ink);
-  color: var(--c-on-ink);
+  background: var(--c-night);
+  color: var(--c-on-night);
 }
 .card__badge--low {
   background: var(--c-caution-tint);
@@ -136,9 +165,9 @@ function quickAdd(size: Size): void {
 /* Quick add: hover bar on pointer devices, + toggle on touch */
 .card__quick {
   position: absolute;
-  left: var(--s-2);
-  right: var(--s-2);
-  bottom: var(--s-2);
+  left: 0;
+  right: 0;
+  bottom: 0;
   /* Label above, sizes below: the size row always gets the full width,
      so five sizes fit even on narrow two-column mobile cards. */
   display: flex;
@@ -146,19 +175,13 @@ function quickAdd(size: Size): void {
   gap: var(--s-1);
   padding: var(--s-2);
   background: var(--c-surface);
-  border-radius: var(--r-md);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
-  transform: translateY(calc(100% + var(--s-2)));
-  transition: transform var(--d-base) var(--ease-out);
+  transform: translateY(101%);
+  transition: transform var(--d-slow) var(--ease-out);
   cursor: default;
 }
 .card__quick-label {
-  padding: 0 var(--s-1);
+  padding: 2px var(--s-1) 0;
   color: var(--c-muted);
-  font-size: 10px;
-  line-height: 14px;
-  letter-spacing: 0.12em;
-  text-align: center;
   white-space: nowrap;
 }
 .card__sizes {
@@ -168,14 +191,13 @@ function quickAdd(size: Size): void {
 }
 .card__size {
   min-width: 0;
-  height: 32px;
+  height: 44px;
   padding: 0;
   border: none;
-  border-radius: var(--r-sm);
   background: transparent;
   color: var(--c-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--t-caption);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -188,7 +210,7 @@ function quickAdd(size: Size): void {
   color: var(--c-on-ink);
 }
 .card__size:focus-visible {
-  outline-offset: 0;
+  outline-offset: -2px;
 }
 .card__plus {
   position: absolute;
@@ -196,10 +218,9 @@ function quickAdd(size: Size): void {
   bottom: var(--s-2);
   display: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: none;
-  border-radius: var(--r-md);
   background: var(--c-surface);
   color: var(--c-ink);
   cursor: pointer;
@@ -210,80 +231,108 @@ function quickAdd(size: Size): void {
 }
 
 @media (hover: hover) {
-  .card:hover {
-    transform: translateY(-2px);
-  }
-  .card:hover .card__media {
-    border-color: var(--c-border-strong);
-  }
   .card:hover .card__figure {
-    transform: scale(1.03);
+    transform: scale(1.045);
   }
   .card:hover .card__quick {
     transform: translateY(0);
+  }
+  .card:hover .card__link {
+    background-size: 100% 1px;
   }
 }
 @media (hover: none) {
   .card__plus {
     display: grid;
+    z-index: 1;
+    transition: bottom var(--d-base) var(--ease-out);
   }
   /* Touch: the + button toggles the bar; it sits above the bar when open. */
   .is-touch-open .card__plus {
-    bottom: calc(var(--s-2) + 56px);
-  }
-  .card__plus {
-    z-index: 1;
-    transition: bottom var(--d-base) var(--ease-out);
+    bottom: calc(var(--s-2) + 60px);
   }
   .card__quick-label {
     display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card:hover {
+  .card:hover .card__figure {
     transform: none;
   }
 }
 
 .card__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--s-3);
   padding-top: var(--s-3);
-}
-.card__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-2);
-  min-width: 0;
-}
-.card__cat {
-  color: var(--c-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.card__sku {
-  flex-shrink: 0;
-  color: var(--c-faint);
 }
 .card__name {
   overflow: hidden;
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--t-body);
+  line-height: 1.35;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .card__link {
   color: var(--c-ink);
+  /* Sublinhado que se desenha da esquerda, em vez de um salto de cor. */
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size var(--d-slow) var(--ease-out);
 }
 .card__link:hover {
   color: var(--c-ink);
 }
 .card__price {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
+  font-size: var(--t-body);
+  line-height: 1.35;
+  font-weight: 500;
+}
+.card__meta {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 0;
+  font-size: var(--t-caption);
+  color: var(--c-muted);
+}
+.card__cat {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card__sku {
+  flex-shrink: 0;
+  color: var(--c-muted);
+}
+
+/* Destaque editorial: a classe vem da grelha (ProductsView). Ocupa duas linhas, por
+   isso a moldura estica em vez de seguir a proporção 4/5. */
+@media (min-width: 640px) {
+  .card.is-feature .card__media {
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .card.is-feature .card__figure {
+    padding: 5% 18%;
+  }
+  .card.is-feature .card__figure:has(.product-image) {
+    padding: 0;
+  }
+}
+.card.is-feature .card__name {
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  line-height: 1.05;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  white-space: normal;
+  text-wrap: balance;
+}
+.card.is-feature .card__price {
+  align-self: end;
+  font-size: var(--t-lead);
 }
 </style>

@@ -26,7 +26,11 @@ const router = createRouter({
     // Query-only changes (filters, pagination) keep the scroll position; views handle it.
     if (to.path === from.path && to.hash === from.hash) return false
     // Na transição partilhada card → detalhe não há out-in: o scroll repõe-se já.
-    if (to.path !== from.path && !morphActive.value) await wait(PAGE_TRANSITION_MS)
+    if (to.path !== from.path && !morphActive.value) {
+      await wait(PAGE_TRANSITION_MS)
+      // Outra navegação entrou durante a espera: esta posição já não é para aplicar.
+      if (router.currentRoute.value.fullPath !== to.fullPath) return false
+    }
 
     const lenis = getLenis()
     if (to.hash) {

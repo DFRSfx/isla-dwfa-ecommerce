@@ -1,3 +1,4 @@
+import type { InjectionKey } from 'vue'
 import type { Product } from '@/types'
 
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL'] as const
@@ -45,3 +46,7 @@ export const FABRIC_TONES = 6
 export function fabricTone(seed: number): number {
   return ((seed % FABRIC_TONES) + FABRIC_TONES) % FABRIC_TONES
 }
+
+/** Resolução da fotografia nos cards: a grelha fornece-a por `provide` (ver CatalogTile). */
+export type CardImageVariant = 'thumb' | 'detail'
+export const CARD_IMAGE_VARIANT: InjectionKey<CardImageVariant> = Symbol('card-image-variant')

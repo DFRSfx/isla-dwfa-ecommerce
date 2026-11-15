@@ -16,7 +16,7 @@ onMounted(ensure)
   <div class="chips" role="group" aria-label="Filtrar por categoria" :aria-busy="status === 'loading'">
     <template v-if="status === 'loading'">
       <span
-        v-for="w in [72, 104, 88, 112, 80]"
+        v-for="w in [56, 96, 80, 104, 72]"
         :key="w"
         class="skeleton chips__sk"
         :style="{ width: `${w}px` }"
@@ -27,7 +27,7 @@ onMounted(ensure)
     <template v-else-if="status === 'ok'">
       <button
         type="button"
-        class="chip kicker"
+        class="chip"
         :aria-pressed="modelValue === null"
         @click="emit('update:modelValue', null)"
       >
@@ -38,7 +38,7 @@ onMounted(ensure)
         v-for="c in categories"
         :key="c.id"
         type="button"
-        class="chip kicker"
+        class="chip"
         :aria-pressed="modelValue === c.id"
         @click="emit('update:modelValue', c.id)"
       >
@@ -50,58 +50,75 @@ onMounted(ensure)
 </template>
 
 <style scoped>
+/* Índice de revista: categorias em linha, a contagem como expoente. */
 .chips {
   display: flex;
-  gap: var(--s-2);
+  gap: var(--s-5);
   overflow-x: auto;
+  /* A última categoria desvanece quando a lista continua para lá da margem. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   /* Let focus rings breathe inside the scroller. */
-  padding: 3px;
-  margin: -3px;
+  padding: 4px;
+  margin: -4px;
 }
 .chips::-webkit-scrollbar {
   display: none;
 }
 .chips__sk {
   flex-shrink: 0;
-  height: 36px;
-  border-radius: var(--r-sm);
+  height: 24px;
+  margin: 10px 0;
 }
 .chip {
+  position: relative;
   flex-shrink: 0;
   display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: 36px;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
-  color: var(--c-ink);
-  font-family: inherit;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 44px;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  color: var(--c-muted);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
   scroll-snap-align: start;
   cursor: pointer;
-  transition:
-    background-color var(--d-base) var(--ease-std),
-    border-color var(--d-base) var(--ease-std),
-    color var(--d-base) var(--ease-std);
+  transition: color var(--d-base) var(--ease-std);
+}
+.chip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--d-slow) var(--ease-out);
 }
 .chip:hover {
-  border-color: var(--c-ink);
+  color: var(--c-ink);
 }
 .chip[aria-pressed='true'] {
-  background: var(--c-ink);
-  border-color: var(--c-ink);
-  color: var(--c-on-ink);
+  color: var(--c-ink);
+  font-style: italic;
+}
+.chip[aria-pressed='true']::after {
+  transform: scaleX(1);
 }
 .chip__count {
-  min-width: 2ch;
-  color: var(--c-muted);
+  font-family: var(--font-sans);
+  font-size: var(--t-label);
+  font-style: normal;
   font-weight: 500;
+  line-height: 1.2;
   letter-spacing: 0;
-}
-.chip[aria-pressed='true'] .chip__count {
-  color: var(--c-on-ink-muted);
+  color: var(--c-muted);
 }
 </style>

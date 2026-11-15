@@ -40,22 +40,28 @@ function onChange(e: Event): void {
 .sort__select {
   appearance: none;
   height: 44px;
-  padding: 0 var(--s-10) 0 var(--s-3);
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
+  padding: 0 var(--s-6) 0 0;
+  border: none;
+  border-bottom: 1px solid var(--c-border-strong);
+  border-radius: 0;
+  background: transparent;
   color: var(--c-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-small);
   cursor: pointer;
   transition: border-color var(--d-fast) var(--ease-std);
 }
 .sort__select:hover {
   border-color: var(--c-ink);
 }
+/* A lista nativa abre com as cores do tema (claro e escuro). */
+.sort__select option {
+  background: var(--c-surface);
+  color: var(--c-ink);
+}
 .sort__chevron {
   position: absolute;
-  right: var(--s-3);
+  right: 2px;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
