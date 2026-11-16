@@ -2,7 +2,23 @@ import createClient from 'openapi-fetch'
 import type { paths } from '@/api/schema'
 import type { Problem } from '@/types'
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+/**
+ * Where the API lives.
+ * - Development: `VITE_API_URL` from `frontend/.env` (the Django runserver, via CORS).
+ * - Production (compose.prod.yaml): built with `VITE_API_URL=""`, so the API is the same
+ *   origin that served the SPA; Nginx forwards `/api/` to Gunicorn and there is no CORS.
+ *   An empty base would make `new URL(path, '')` throw, hence the page origin.
+ * - No `.env` at all: the dev API on port 8000.
+ */
+export function resolveApiUrl(configured: string | undefined, pageOrigin: string): string {
+  if (configured === undefined) return 'http://localhost:8000'
+  return configured === '' ? pageOrigin : configured
+}
+
+export const API_URL = resolveApiUrl(
+  import.meta.env.VITE_API_URL,
+  typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
+)
 
 export class ApiError extends Error {
   status: number
