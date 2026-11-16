@@ -172,6 +172,33 @@ CORS_ALLOWED_ORIGINS = env.list(
 )
 CORS_URLS_REGEX = r"^/api/.*$"
 
+# Redis (Ficha 05): /0 broker e resultados do Celery, /1 cache do Django
+# Redis (Ficha 05): /0 Celery broker and results, /1 Django cache
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379")
+
+CELERY_BROKER_URL = f"{REDIS_URL}/0"
+CELERY_RESULT_BACKEND = f"{REDIS_URL}/0"
+# Confirmar a mensagem só depois de a tarefa acabar: se o worker morrer a meio, o broker
+# volta a entregá-la (pelo menos uma vez, por isso as tarefas são idempotentes)
+# Ack only after the task finishes: if the worker dies mid-task the broker redelivers it
+# (at least once, so tasks are idempotent)
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_TRACK_STARTED = True
+CELERY_RESULT_EXPIRES = 60 * 60  # o estado de um relatório vive 1 h · report state lives 1 h
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"{REDIS_URL}/1",
+    }
+}
+
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="loja@dwfa.local")
+
+# Pausa por encomenda no relatório (simula trabalho a sério; 0 nos testes)
+# Per-order pause in the report (stands in for real work; 0 in tests)
+REPORT_STEP_SECONDS = env.float("REPORT_STEP_SECONDS", default=0.2)
+
 # Content Security Policy (CSP - Ficha 03 Opcional)
 CONTENT_SECURITY_POLICY = env(
     "CONTENT_SECURITY_POLICY",

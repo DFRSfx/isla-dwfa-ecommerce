@@ -18,6 +18,7 @@ from .models import (
     PaymentStatus,
     Product,
 )
+from .tasks import send_order_receipt
 
 
 class OrderConflictError(exceptions.APIException):
@@ -123,6 +124,14 @@ def pay_order(order: Order) -> Order:
             user=order.customer.user,
             details={"total": str(total), "provider": payment.provider},
         )
+
+        # O recibo só entra na fila depois do COMMIT: um .delay() aqui dentro podia chegar
+        # ao worker antes do commit (lia a encomenda ainda pendente) ou ficar na fila de um
+        # pagamento revertido · the receipt is queued only after COMMIT: a .delay() in here
+        # could reach the worker before the commit (still-pending order) or outlive a
+        # rolled-back payment
+        order_id = order.pk
+        transaction.on_commit(lambda: send_order_receipt.delay(order_id))
 
     return order
 

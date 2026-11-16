@@ -1523,6 +1523,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
           description: ''
+  /api/v1/reports/orders/:
+    post:
+      operationId: v1_reports_orders_create
+      description: |-
+        POST /api/v1/reports/orders/ — só enfileira o relatório e responde 202 (Ficha 05).
+
+        Only enqueues the report and answers 202 with the status URL and a Location header.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAccepted'
+          description: ''
   /api/v1/reviews/:
     get:
       operationId: v1_reviews_list
@@ -1739,6 +1758,33 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/tasks/{task_id}/:
+    get:
+      operationId: v1_tasks_retrieve
+      description: |-
+        GET /api/v1/tasks/<id>/ — estado e progresso; 404 a tarefas alheias (Ficha 05).
+
+        State and progress; 404 for unknown tasks and for someone else's.
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskStatus'
+          description: ''
+        '404':
+          description: Unknown task, or owned by someone else
 components:
   schemas:
     AuditLog:
@@ -2683,6 +2729,52 @@ components:
       - product
       - product_name
       - updated_at
+    TaskAccepted:
+      type: object
+      description: Corpo do 202 de um trabalho enfileirado · 202 body of a queued
+        job (Ficha 05).
+      properties:
+        id:
+          type: string
+        status_url:
+          type: string
+      required:
+      - id
+      - status_url
+    TaskProgress:
+      type: object
+      properties:
+        current:
+          type: integer
+        total:
+          type: integer
+      required:
+      - current
+      - total
+    TaskStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+        progress:
+          allOf:
+          - $ref: '#/components/schemas/TaskProgress'
+          nullable: true
+        result:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required:
+      - error
+      - id
+      - progress
+      - result
+      - state
     TokenObtainPair:
       type: object
       properties:

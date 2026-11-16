@@ -2,12 +2,14 @@ from decimal import Decimal
 
 from django.db.models import Count, DecimalField, F, Prefetch, Sum
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from core.services import log_audit
 
@@ -22,6 +24,7 @@ from .permissions import (
     IsReviewOwnerOrGestorOrReadOnly,
     is_gestor,
 )
+from .reports import enqueue_orders_report, task_status_for
 from .serializers import (
     CategorySerializer,
     CouponSerializer,
@@ -34,6 +37,8 @@ from .serializers import (
     ProductImageUploadSerializer,
     ProductSerializer,
     ReviewSerializer,
+    TaskAcceptedSerializer,
+    TaskStatusSerializer,
 )
 from .services import delete_order, pay_order, validate_coupon_code
 
@@ -303,3 +308,40 @@ class CouponViewSet(viewsets.ModelViewSet):
                 "valid_until": coupon.valid_to,
             }
         )
+
+
+class OrdersReportView(APIView):
+    """POST /api/v1/reports/orders/ — só enfileira o relatório e responde 202 (Ficha 05).
+
+    Only enqueues the report and answers 202 with the status URL and a Location header.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=None, responses={202: TaskAcceptedSerializer})
+    def post(self, request):
+        task_id = enqueue_orders_report(request.user)
+        status_url = reverse("task-status", kwargs={"task_id": task_id})
+        return Response(
+            {"id": task_id, "status_url": status_url},
+            status=status.HTTP_202_ACCEPTED,
+            headers={"Location": status_url},
+        )
+
+
+class TaskStatusView(APIView):
+    """GET /api/v1/tasks/<id>/ — estado e progresso; 404 a tarefas alheias (Ficha 05).
+
+    State and progress; 404 for unknown tasks and for someone else's.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={
+            200: TaskStatusSerializer,
+            404: OpenApiResponse(description="Unknown task, or owned by someone else"),
+        }
+    )
+    def get(self, request, task_id):
+        return Response(task_status_for(request.user, task_id))

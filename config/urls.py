@@ -14,10 +14,12 @@ from shop.views import (
     CouponViewSet,
     CustomerViewSet,
     OrderItemViewSet,
+    OrdersReportView,
     OrderViewSet,
     PaymentViewSet,
     ProductViewSet,
     ReviewViewSet,
+    TaskStatusView,
 )
 
 router = DefaultRouter()
@@ -39,6 +41,8 @@ urlpatterns = [
     path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/me/", MeView.as_view(), name="me"),
+    path("api/v1/reports/orders/", OrdersReportView.as_view(), name="orders-report"),
+    path("api/v1/tasks/<str:task_id>/", TaskStatusView.as_view(), name="task-status"),
     path("api/v1/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

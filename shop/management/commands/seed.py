@@ -32,16 +32,18 @@ def _seed_payment(order, status, provider, transaction_id, metadata):
     """
     amount = sum((i.quantity * i.unit_price for i in order.items.all()), Decimal("0.00"))
     Payment.objects.filter(order=order).exclude(transaction_id=transaction_id).delete()
-    Payment.objects.update_or_create(
-        transaction_id=transaction_id,
-        defaults={
-            "order": order,
-            "amount": amount,
-            "status": status,
-            "provider": provider,
-            "metadata": metadata,
-        },
-    )
+    defaults = {
+        "order": order,
+        "amount": amount,
+        "status": status,
+        "provider": provider,
+        "metadata": metadata,
+    }
+    if status == PaymentStatus.PENDING:
+        # Uma encomenda reposta a pendente volta a receber recibo quando for paga (Ficha 05)
+        # An order reset to pending gets a receipt again once it is paid (Ficha 05)
+        defaults["receipt_sent_at"] = None
+    Payment.objects.update_or_create(transaction_id=transaction_id, defaults=defaults)
 
 
 class Command(BaseCommand):
@@ -235,6 +237,46 @@ class Command(BaseCommand):
                 "multibanco",
                 f"txn_ana_{idx:05d}",
                 {"seeded": True, "user": "ana"},
+            )
+
+        # Known customer 'bruno' (Ficha 05: the second user whose task state and
+        # notifications ana must never see); one pending and one paid order of his own
+        bruno_user, _ = User.objects.get_or_create(
+            username="bruno",
+            defaults={
+                "email": "bruno@example.com",
+                "first_name": "Bruno",
+                "last_name": "Costa",
+            },
+        )
+        bruno_user.set_password("pass1234")
+        bruno_user.save()
+        bruno_customer, _ = Customer.objects.get_or_create(
+            user=bruno_user,
+            defaults={"phone": "+351913456789", "address": "Rua de Santa Catarina 200, Porto"},
+        )
+        for idx, status in enumerate([OrderStatus.PENDING, OrderStatus.PAID], start=1):
+            shipping_addr = f"Morada de entrega do Bruno #{idx}"
+            order, created = Order.objects.get_or_create(
+                customer=bruno_customer,
+                shipping_address=shipping_addr,
+                defaults={"status": status},
+            )
+            if not created and order.status != status:
+                order.status = status
+                order.save(update_fields=["status"])
+            product = products[(idx * 7) % len(products)]
+            OrderItem.objects.get_or_create(
+                order=order,
+                product=product,
+                defaults={"quantity": idx, "unit_price": product.price},
+            )
+            _seed_payment(
+                order,
+                PaymentStatus.COMPLETED if status == OrderStatus.PAID else PaymentStatus.PENDING,
+                "multibanco",
+                f"txn_bruno_{idx:05d}",
+                {"seeded": True, "user": "bruno"},
             )
 
         # Additional orders across other customers
