@@ -433,11 +433,23 @@ class CouponSerializer(serializers.ModelSerializer):
         normalized = value.strip().upper()
         if not normalized:
             raise serializers.ValidationError("Coupon code cannot be empty.")
+        # Imutável depois de emitido: o código já pode estar nas mãos dos clientes.
+        if self.instance is not None:
+            if normalized != self.instance.code:
+                raise serializers.ValidationError("The code of an issued coupon cannot be changed.")
+            return normalized
+        # O UniqueValidator do modelo compara o valor antes de normalizado ("promo20" não
+        # colide com "PROMO20") e a BD rebentava com 500; a comparação certa é esta.
+        if Coupon.objects.filter(code__iexact=normalized).exists():
+            raise serializers.ValidationError("A coupon with this code already exists.")
         return normalized
 
     def validate_discount_percent(self, value):
         if not (1 <= value <= 100):
             raise serializers.ValidationError("Discount percentage must be between 1 and 100.")
+        # Imutável depois de emitido: mudar a percentagem mudava o preço de quem já o tem.
+        if self.instance is not None and value != self.instance.discount_percent:
+            raise serializers.ValidationError("The discount of an issued coupon cannot be changed.")
         return value
 
     def validate(self, attrs):
