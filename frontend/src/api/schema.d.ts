@@ -522,6 +522,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/v1/reports/orders/ — só enfileira o relatório e responde 202 (Ficha 05).
+         *
+         *     Only enqueues the report and answers 202 with the status URL and a Location header.
+         */
+        post: operations["v1_reports_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/": {
         parameters: {
             query?: never;
@@ -594,6 +615,27 @@ export interface paths {
          *     - Evita N+1 através de select_related("product", "customer__user").
          */
         patch: operations["v1_reviews_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /api/v1/tasks/<id>/ — estado e progresso; 404 a tarefas alheias (Ficha 05).
+         *
+         *     State and progress; 404 for unknown tasks and for someone else's.
+         */
+        get: operations["v1_tasks_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -1014,6 +1056,24 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description Corpo do 202 de um trabalho enfileirado · 202 body of a queued job (Ficha 05). */
+        TaskAccepted: {
+            id: string;
+            status_url: string;
+        };
+        TaskProgress: {
+            current: number;
+            total: number;
+        };
+        TaskStatus: {
+            id: string;
+            state: string;
+            progress: components["schemas"]["TaskProgress"] | null;
+            result: {
+                [key: string]: unknown;
+            } | null;
+            error: string | null;
         };
         TokenObtainPair: {
             username: string;
@@ -2284,6 +2344,25 @@ export interface operations {
             };
         };
     };
+    v1_reports_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+        };
+    };
     v1_reviews_list: {
         parameters: {
             query?: {
@@ -2435,6 +2514,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Review"];
                 };
+            };
+        };
+    };
+    v1_tasks_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Unknown task, or owned by someone else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
