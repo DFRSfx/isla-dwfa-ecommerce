@@ -147,6 +147,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "E-Commerce REST API - DWFA 2026/27 (ISLA Gaia)",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Tipos de pedido separados (CouponRequest, OrderRequest…): sem isto o corpo de um POST
+    # exigia os campos só de leitura (id, times_used…) e o cliente tipado da SPA não compilava.
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 SIMPLE_JWT = {
