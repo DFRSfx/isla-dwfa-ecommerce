@@ -33,77 +33,77 @@ export function setTokenProvider(getter: TokenGetter, refresher: TokenRefresher)
   tokenRefresher = refresher
 }
 
-// Resolve fetch per call (not once at import): the first attempt and the 401 retry below
-// then always go through the same fetch, including in tests that stub it.
-export const api = createClient<paths>({
-  baseUrl: API_URL,
-  fetch: (input: Request) => globalThis.fetch(input),
-})
+/* ---------- The one place that knows about Bearer tokens and 401s ---------- */
+
+/** Sends one attempt of a request with the given access token (or none). */
+type Attempt = (accessToken: string | null) => Promise<Response>
 
 /**
- * A Request body can be read only once: by the time a 401 comes back, the POST body of
- * the original request is spent. Keep an unread copy per request for the single retry.
+ * Bearer + the 401 → refresh → retry cycle, for every request the SPA makes.
+ *
+ * The request is sent with the current access token. On a 401 the token is refreshed
+ * **once** (the store shares one refresh between concurrent callers) and the request is
+ * sent again with the new token. If the refresh fails, or the retry is 401 again, that
+ * response goes back to the caller: there is never a second refresh, so no loop.
+ * `skipAuthRefresh` is for the auth endpoints themselves (refresh, logout).
  */
-const retryCopies = new WeakMap<Request, Request>()
+async function sendWithAuth(attempt: Attempt, skipAuthRefresh = false): Promise<Response> {
+  const response = await attempt(tokenGetter?.() ?? null)
+  if (response.status !== 401 || skipAuthRefresh || !tokenRefresher) return response
 
-api.use({
-  async onRequest({ request }) {
-    const token = tokenGetter?.()
-    if (token) {
-      request.headers.set('Authorization', `Bearer ${token}`)
-    }
-    request.headers.set('Accept', 'application/json')
-    retryCopies.set(request, request.clone())
-    return request
-  },
-  async onResponse({ request, response }) {
-    const copy = retryCopies.get(request)
-    retryCopies.delete(request)
-    if (response.status === 401 && tokenRefresher && copy) {
-      const newToken = await tokenRefresher()
-      if (newToken) {
-        copy.headers.set('Authorization', `Bearer ${newToken}`)
-        return fetch(copy)
-      }
-    }
-    return response
-  },
-})
+  const freshToken = await tokenRefresher()
+  return freshToken ? attempt(freshToken) : response
+}
+
+function authHeaders(base: HeadersInit, accessToken: string | null): Headers {
+  const headers = new Headers(base)
+  headers.set('Accept', 'application/json')
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  return headers
+}
+
+/* ---------- Typed client (openapi-fetch), generated from schema.yaml ---------- */
+
+/**
+ * openapi-fetch builds a Request and hands it to this fetch. A Request body can be read
+ * only once, so the retry uses a copy taken before the first attempt. `globalThis.fetch`
+ * is resolved per call (not at import), which also lets tests stub it.
+ */
+function typedClientFetch(request: Request): Promise<Response> {
+  const spare = request.clone()
+  let first = true
+  return sendWithAuth((accessToken) => {
+    const source = first ? request : spare
+    first = false
+    return globalThis.fetch(new Request(source, { headers: authHeaders(source.headers, accessToken) }))
+  })
+}
+
+export const api = createClient<paths>({ baseUrl: API_URL, fetch: typedClientFetch })
+
+/* ---------- Small helpers used by the views ---------- */
+
+async function parseOrThrow<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as Problem | null
+    throw new ApiError(response.status, body)
+  }
+  return (await response.json()) as T
+}
 
 export async function get<T>(
   path: string,
   query?: Record<string, string | number | undefined>,
 ): Promise<T> {
   const url = new URL(path, API_URL)
-  if (query) {
-    Object.entries(query).forEach(([k, v]) => {
-      if (v !== undefined && v !== '') {
-        url.searchParams.set(k, String(v))
-      }
-    })
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
   }
 
-  const headers = new Headers({ Accept: 'application/json' })
-  const token = tokenGetter?.()
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
-  }
-
-  let res = await fetch(url.toString(), { headers })
-  if (res.status === 401 && tokenRefresher) {
-    const newToken = await tokenRefresher()
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`)
-      res = await fetch(url.toString(), { headers })
-    }
-  }
-
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as Problem | null
-    throw new ApiError(res.status, body)
-  }
-
-  return (await res.json()) as T
+  const response = await sendWithAuth((accessToken) =>
+    fetch(url.toString(), { headers: authHeaders({}, accessToken) }),
+  )
+  return parseOrThrow<T>(response)
 }
 
 export interface PostOptions {
@@ -116,37 +116,16 @@ export interface PostOptions {
 
 export async function post<T>(path: string, data?: unknown, options: PostOptions = {}): Promise<T> {
   const url = new URL(path, API_URL)
-  const headers = new Headers({
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  })
-  const token = tokenGetter?.()
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
-  }
+  const body = data !== undefined ? JSON.stringify(data) : undefined
 
-  let res = await fetch(url.toString(), {
-    method: 'POST',
-    headers,
-    body: data !== undefined ? JSON.stringify(data) : undefined,
-  })
-
-  if (res.status === 401 && tokenRefresher && !options.skipAuthRefresh) {
-    const newToken = await tokenRefresher()
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`)
-      res = await fetch(url.toString(), {
+  const response = await sendWithAuth(
+    (accessToken) =>
+      fetch(url.toString(), {
         method: 'POST',
-        headers,
-        body: data !== undefined ? JSON.stringify(data) : undefined,
-      })
-    }
-  }
-
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as Problem | null
-    throw new ApiError(res.status, body)
-  }
-
-  return (await res.json()) as T
+        headers: authHeaders({ 'Content-Type': 'application/json' }, accessToken),
+        body,
+      }),
+    options.skipAuthRefresh,
+  )
+  return parseOrThrow<T>(response)
 }
