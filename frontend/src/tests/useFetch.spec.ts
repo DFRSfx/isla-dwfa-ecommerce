@@ -55,3 +55,13 @@ describe('useFetch (os três estados + reload)', () => {
     expect(data.value).toBe('results for ab')
   })
 })
+
+describe('useFetch sem rede', () => {
+  it('uma falha de rede (API parada) dá erro sem status HTTP e uma mensagem em português', async () => {
+    const { status, error, errorStatus } = useFetch(() => Promise.reject(new TypeError('Failed to fetch')))
+    await flushPromises()
+    expect(status.value).toBe('error')
+    expect(errorStatus.value).toBeNull()
+    expect(error.value).toBe('Sem ligação ao servidor.')
+  })
+})
