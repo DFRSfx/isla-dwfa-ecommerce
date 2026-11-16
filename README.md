@@ -55,7 +55,7 @@ cd isla-dwfa-ecommerce
 # 2. Configurar variáveis de ambiente
 cp .env.example .env
 
-# 3. Subir a base de dados PostgreSQL 16
+# 3. Subir o PostgreSQL 16 e o Redis 7 (broker do Celery e cache)
 docker compose up -d
 
 # 4. Instalar dependências em ambiente virtual isolado com uv
@@ -73,7 +73,10 @@ uv run pytest
 # 8. Iniciar o servidor de desenvolvimento Django (Backend)
 uv run python manage.py runserver
 
-# 9. Iniciar o frontend SPA Vue 3 (num segundo terminal)
+# 9. Iniciar o worker Celery (noutro terminal; recibos e relatórios; no Windows --pool=solo)
+uv run celery -A config worker -l info --pool=solo
+
+# 10. Iniciar o frontend SPA Vue 3 (noutro terminal)
 cd frontend
 npm install
 npm run dev
@@ -134,6 +137,7 @@ Em cumprimento das diretrizes de integridade académica e boas práticas da unid
   - Auxílio na estruturação inicial dos modelos de domínio para os recursos adicionais (`Review` e `Coupon`) e respetivas constraints relacionais.
   - Implementação das suites de testes automatizados com `pytest` e fábricas `factory_boy`.
   - Elaboração da documentação técnica e arquitetural em `docs/m1.md` e `docs/decisions.md`.
+  - Ficha 05 (Claude Code): Celery com Redis — `config/celery.py`, `config/settings/{base,test}.py`, `compose.yaml`, `shop/tasks.py` (recibo idempotente com `select_for_update` e retries; relatório com `PROGRESS`), `shop/services.py` (`transaction.on_commit` no `pay_order`), `shop/reports.py` + `shop/views.py` (`POST /reports/orders/` → 202, `GET /tasks/<id>/` só para o dono), migração `0007`, os testes em `shop/tests/test_async.py` e as decisões em `docs/decisions.md`. Verificado com `pytest`, `ruff`, `makemigrations --check`, `check --deploy` e um teste ponta a ponta com Redis e worker reais (email na consola do worker, `already-sent` na segunda entrega, `PROGRESS` → `SUCCESS`, 404 para outro utilizador).
   - Ficha 04 (Claude Code): auditoria do repositório contra o enunciado e correções com testes — `core/exceptions.py` (`invalid_params` aninhados), `shop/management/commands/seed.py` (idempotência, sem lookup por id), `conftest.py`, e no frontend `NewOrderView.vue` (erro de stock por linha), `stores/auth.ts` + `router/index.ts` (sessão expirada → `/login`), `api/client.ts` (retry do `openapi-fetch`), `LoginView.vue`, mais os testes em `frontend/src/tests/` e `docs/ficha-04.md`. O código gerado foi revisto pelo autor antes de cada commit.
 - **Como o código foi validado:**
   - Todo o código gerado foi inspecionado, revisto e testado manualmente pelos membros do grupo.
