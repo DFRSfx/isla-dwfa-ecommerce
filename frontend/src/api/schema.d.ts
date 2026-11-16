@@ -688,6 +688,15 @@ export interface components {
         CouponValidateRequest: {
             code: string;
         };
+        /** @description Resposta de POST /coupons/validate/ — declarada para a SPA ter o tipo gerado. */
+        CouponValidateResponse: {
+            valid: boolean;
+            id: number;
+            code: string;
+            discount_percent: number;
+            /** Format: date-time */
+            valid_until: string;
+        };
         Customer: {
             readonly id: number;
             user: number;
@@ -952,6 +961,9 @@ export interface components {
             slug?: string;
             sku?: string;
             description?: string;
+            attributes?: {
+                [key: string]: string;
+            };
             /** Format: decimal */
             price?: string;
             stock?: number;
@@ -992,6 +1004,20 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "pending" | "completed" | "failed" | "refunded";
+        /** @description RFC 9457 Problem Details (application/problem+json). Os erros de validação repetem cada campo com a lista de mensagens. */
+        Problem: {
+            type?: string;
+            title?: string;
+            status?: number;
+            detail?: string;
+            instance?: string | null;
+            invalid_params?: {
+                name: string;
+                reason: string;
+            }[];
+        } & {
+            [key: string]: unknown;
+        };
         Product: {
             readonly id: number;
             category: number;
@@ -1000,6 +1026,9 @@ export interface components {
             slug?: string;
             sku?: string;
             description?: string;
+            attributes?: {
+                [key: string]: string;
+            };
             /** Format: decimal */
             price: string;
             stock?: number;
@@ -1026,6 +1055,9 @@ export interface components {
             slug?: string;
             sku?: string;
             description?: string;
+            attributes?: {
+                [key: string]: string;
+            };
             /** Format: decimal */
             price: string;
             stock?: number;
@@ -1446,12 +1478,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Coupon is valid */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CouponValidateResponse"];
+                };
             };
             /** @description Invalid or expired coupon */
             400: {

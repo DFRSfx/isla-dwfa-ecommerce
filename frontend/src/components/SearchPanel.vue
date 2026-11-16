@@ -5,7 +5,7 @@ import { get } from '@/api/client'
 import { useOverlay } from '@/composables/useOverlay'
 import { useDebounce } from '@/composables/useDebounce'
 import { formatPrice } from '@/utils/format'
-import type { Paginated, Product } from '@/types'
+import type { Product, ProductPage } from '@/types'
 import { useCategories } from '@/composables/useCategories'
 import GarmentFigure from '@/components/GarmentFigure.vue'
 
@@ -46,7 +46,7 @@ watch(term, async (q) => {
   }
   status.value = 'loading'
   try {
-    const page = await get<Paginated<Product>>('/api/v1/products/', { search: q })
+    const page = await get<ProductPage>('/api/v1/products/', { search: q })
     if (id !== latest) return
     results.value = page.results.slice(0, MAX_RESULTS)
     total.value = page.count

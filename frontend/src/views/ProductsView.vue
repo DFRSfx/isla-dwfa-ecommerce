@@ -7,7 +7,7 @@ import { useDebounce } from '@/composables/useDebounce'
 import { useBagActions } from '@/composables/useBagActions'
 import { scrollToTarget } from '@/utils/motion'
 import type { Size } from '@/utils/product'
-import type { Paginated, Product } from '@/types'
+import type { Product, ProductPage } from '@/types'
 import ValueProps from '@/components/ValueProps.vue'
 import CategoryChips from '@/components/CategoryChips.vue'
 import SortSelect, { type SortOption } from '@/components/SortSelect.vue'
@@ -69,7 +69,7 @@ watch(search, (value) => {
 })
 
 /* ---------- Data ---------- */
-const { data, status, error, reload } = useFetch<Paginated<Product>>(() =>
+const { data, status, error, reload } = useFetch<ProductPage>(() =>
   get('/api/v1/products/', {
     search: search.value || undefined,
     category: category.value ?? undefined,
