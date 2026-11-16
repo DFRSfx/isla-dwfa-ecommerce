@@ -137,3 +137,10 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **Ação própria do recurso: ativar/desativar; sem editar código nem percentagem** — um cupão emitido não muda de código nem de desconto (a API devolve 400); a interface não oferece essa edição.
 - **O estado de um cupão inválido diz porquê (Agendado / Esgotado / Expirado)** — a validade é decidida pelo servidor (`is_valid`); a SPA só usa as datas e utilizações da mesma resposta para explicar.
 - **Unicidade do código sem distinguir maiúsculas (correção ao M1)** — o código é guardado em maiúsculas depois do `UniqueValidator` do modelo; `"promo20"` passava a validação e a BD respondia 500 contra `PROMO20`.
+
+### M2 — Só tipos gerados do OpenAPI (ponto 2)
+
+- **`src/types.ts` só tem aliases de `components['schemas']`** — `OrderStatus` (`OrderStatusEnum`), `TokenPair` (`TokenObtainPair`), `TokenRefreshResponse`, `Problem`, `CouponValidation` e um `*Page` por recurso (`PaginatedProductList`…) em vez do `Paginated<T>` genérico. O `OrderTrackingStep` é da interface e passou para `utils/orderTracking.ts`. Alternativa rejeitada: tipos à mão "iguais" aos do schema, que deixam de ser iguais sem ninguém reparar.
+- **O que a SPA usava e não estava no OpenAPI foi declarado na API, não na SPA** — a resposta de `POST /coupons/validate/` (`CouponValidateResponseSerializer`) e o envelope RFC 9457 (`APPEND_COMPONENTS` → `Problem`).
+- **`Product.attributes` (JSONField, migração `0008`)** — a SPA tinha `Product & { attributes? }` escrito à mão e mostrava um `<dl>` que, na API real, nunca vinha: o modelo não tinha o campo. Agora é um `DictField` de texto (objeto simples; listas e objetos aninhados → 400) e o seed preenche-o.
+- **CI: `npm run openapi:generate` + `git diff --exit-code src/api/schema.d.ts`** — com o diff do `schema.yaml` no job do backend, a cadeia serializer → `schema.yaml` → `schema.d.ts` → `type-check` fica verificada em cada push.
