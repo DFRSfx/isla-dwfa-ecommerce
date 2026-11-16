@@ -221,6 +221,9 @@ class Payment(models.Model):
     transaction_id = models.CharField(max_length=100, blank=True, null=True, unique=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Preenchido pela tarefa do recibo (shop/tasks.py); é a marca de idempotência
+    # Set by the receipt task (shop/tasks.py); it is the idempotency marker
+    receipt_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

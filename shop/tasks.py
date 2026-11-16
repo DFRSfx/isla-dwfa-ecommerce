@@ -1,0 +1,61 @@
+"""Tarefas Celery da loja · the shop's Celery tasks (Ficha 05).
+
+PT: as tarefas recebem ids, nunca objetos (o objeto serializado no broker fica velho), e
+são idempotentes porque o broker entrega cada mensagem pelo menos uma vez.
+EN: tasks take ids, never objects (an object serialized into the broker goes stale), and
+are idempotent because the broker delivers each message at least once.
+"""
+
+from smtplib import SMTPException
+
+from celery import shared_task
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Payment, PaymentStatus
+
+ALREADY_SENT = "already-sent"
+SENT = "sent"
+NO_PAYMENT = "no-payment"
+
+
+@shared_task(
+    autoretry_for=(SMTPException, ConnectionError, TimeoutError),
+    retry_backoff=True,
+    max_retries=3,
+)
+def send_order_receipt(order_id: int) -> str:
+    """Envia o recibo de uma encomenda paga, no máximo uma vez com sucesso.
+
+    Sends the receipt of a paid order, at most once successfully: the payment row is
+    locked, an already-filled ``receipt_sent_at`` returns early, and the timestamp is
+    written in the same transaction that sent the email.
+    """
+    with transaction.atomic():
+        payment = (
+            Payment.objects.select_for_update()
+            .select_related("order__customer__user")
+            .filter(order_id=order_id, status=PaymentStatus.COMPLETED)
+            .first()
+        )
+        if payment is None:
+            return NO_PAYMENT
+        if payment.receipt_sent_at is not None:
+            return ALREADY_SENT
+
+        user = payment.order.customer.user
+        send_mail(
+            subject=f"Recibo da encomenda #{order_id}",
+            message=(
+                f"Olá {user.get_username()},\n\n"
+                f"Recebemos o pagamento da encomenda #{order_id}: {payment.amount} €.\n"
+                "Obrigado pela compra."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email] if user.email else [],
+        )
+        payment.receipt_sent_at = timezone.now()
+        payment.save(update_fields=["receipt_sent_at"])
+    return SENT
