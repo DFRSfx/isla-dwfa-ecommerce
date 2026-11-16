@@ -61,6 +61,9 @@ class ProductSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
     image_webp_url = serializers.SerializerMethodField()
     image_thumb_url = serializers.SerializerMethodField()
+    # Objeto simples chave → texto: rejeita listas e objetos aninhados (400 no campo) e o
+    # OpenAPI gera { [key: string]: string } para a SPA, em vez de unknown.
+    attributes = serializers.DictField(child=serializers.CharField(max_length=200), required=False)
 
     class Meta:
         model = Product
@@ -72,6 +75,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "slug",
             "sku",
             "description",
+            "attributes",
             "price",
             "stock",
             "is_active",
@@ -464,6 +468,16 @@ class CouponSerializer(serializers.ModelSerializer):
 
 class CouponValidateSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=50)
+
+
+class CouponValidateResponseSerializer(serializers.Serializer):
+    """Resposta de POST /coupons/validate/ — declarada para a SPA ter o tipo gerado."""
+
+    valid = serializers.BooleanField()
+    id = serializers.IntegerField()
+    code = serializers.CharField()
+    discount_percent = serializers.IntegerField()
+    valid_until = serializers.DateTimeField()
 
 
 class TaskAcceptedSerializer(serializers.Serializer):

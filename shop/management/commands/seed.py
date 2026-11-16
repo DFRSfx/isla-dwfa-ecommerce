@@ -22,6 +22,10 @@ from shop.models import (
 
 User = get_user_model()
 
+MATERIALS = ["Algodão orgânico", "Linho", "Lã merino", "Ganga"]
+COLOURS = ["Cru", "Preto", "Azul-marinho", "Verde-oliva", "Cinza"]
+FITS = ["Regular", "Oversized", "Slim"]
+
 
 def _seed_payment(order, status, provider, transaction_id, metadata):
     """
@@ -134,6 +138,15 @@ class Command(BaseCommand):
                     "is_active": True,
                 },
             )
+            # Características para o <dl> do detalhe (também em produtos de seeds anteriores)
+            attributes = {
+                "Material": MATERIALS[i % len(MATERIALS)],
+                "Cor": COLOURS[i % len(COLOURS)],
+                "Corte": FITS[i % len(FITS)],
+            }
+            if product.attributes != attributes:
+                product.attributes = attributes
+                product.save(update_fields=["attributes"])
             products.append(product)
 
         # 3. Known Customer 'ana' (required by Ficha 04 handout for login 'ana' / 'pass1234')
