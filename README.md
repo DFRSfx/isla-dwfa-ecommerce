@@ -99,6 +99,7 @@ Após executar `uv run python manage.py seed`, ficam disponíveis as seguintes c
 |---|---|---|:---:|---|
 | **Gestor da Loja** | `gestor` | `gestor@example.com` | `pass1234` | Membro do grupo `gestores`. Acesso total à API e catálogo. |
 | **Cliente Ana (SPA Ficha 04)** | `ana` | `ana@example.com` | `pass1234` | Cliente com 10 encomendas para teste imediato de `/orders`. |
+| **Cliente Bruno (Ficha 05)** | `bruno` | `bruno@example.com` | `pass1234` | Segundo cliente das verificações: 1 encomenda pendente e 1 paga; a tarefa da `ana` dá-lhe 404. |
 | **Cliente 1** | `cliente1` | `cliente1@example.com` | `pass1234` | Cliente com histórico de encomendas e avaliações. |
 | **Cliente 2** | `cliente2` | `cliente2@example.com` | `pass1234` | Cliente com encomendas pendentes e concluídas. |
 | **Cliente 3** | `cliente3` | `cliente3@example.com` | `pass1234` | Cliente com encomendas concluídas e pagamentos. |
