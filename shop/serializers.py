@@ -452,3 +452,23 @@ class CouponSerializer(serializers.ModelSerializer):
 
 class CouponValidateSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=50)
+
+
+class TaskAcceptedSerializer(serializers.Serializer):
+    """Corpo do 202 de um trabalho enfileirado · 202 body of a queued job (Ficha 05)."""
+
+    id = serializers.CharField()
+    status_url = serializers.CharField()
+
+
+class TaskProgressSerializer(serializers.Serializer):
+    current = serializers.IntegerField()
+    total = serializers.IntegerField()
+
+
+class TaskStatusSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    state = serializers.CharField()
+    progress = TaskProgressSerializer(allow_null=True)
+    result = serializers.DictField(allow_null=True)
+    error = serializers.CharField(allow_null=True)

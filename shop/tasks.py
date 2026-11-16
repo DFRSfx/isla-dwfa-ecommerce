@@ -6,15 +6,20 @@ EN: tasks take ids, never objects (an object serialized into the broker goes sta
 are idempotent because the broker delivers each message at least once.
 """
 
+import time
+from collections import Counter
+from decimal import Decimal
 from smtplib import SMTPException
 
 from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import DecimalField, F, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import Payment, PaymentStatus
+from .models import Order, Payment, PaymentStatus
 
 ALREADY_SENT = "already-sent"
 SENT = "sent"
@@ -59,3 +64,41 @@ def send_order_receipt(order_id: int) -> str:
         payment.receipt_sent_at = timezone.now()
         payment.save(update_fields=["receipt_sent_at"])
     return SENT
+
+
+@shared_task(bind=True)
+def export_orders_report(self, user_id: int, customer_id: int | None) -> dict:
+    """Resume as encomendas de um cliente (todas, se ``customer_id`` for None: gestor).
+
+    Summarises one customer's orders (all of them when ``customer_id`` is None: gestor),
+    publishing ``PROGRESS`` with ``current``/``total`` after each order.
+    """
+    orders = Order.objects.order_by("pk")
+    if customer_id is not None:
+        orders = orders.filter(customer_id=customer_id)
+    orders = list(
+        orders.annotate(
+            total=Coalesce(
+                Sum(F("items__quantity") * F("items__unit_price")),
+                Decimal("0.00"),
+                output_field=DecimalField(max_digits=10, decimal_places=2),
+            )
+        ).values("status", "total")
+    )
+
+    total = len(orders)
+    amount = Decimal("0.00")
+    by_status: Counter[str] = Counter()
+    for i, order in enumerate(orders, start=1):
+        amount += order["total"]
+        by_status[order["status"]] += 1
+        if settings.REPORT_STEP_SECONDS:
+            time.sleep(settings.REPORT_STEP_SECONDS)
+        self.update_state(state="PROGRESS", meta={"current": i, "total": total})
+
+    return {
+        "user_id": user_id,
+        "orders": total,
+        "amount": str(amount),
+        "by_status": dict(by_status),
+    }
