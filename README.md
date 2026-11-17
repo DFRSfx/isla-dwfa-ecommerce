@@ -67,7 +67,7 @@ uv run python manage.py migrate
 # 6. Popular a base de dados com dados de demonstração (seed idempotente)
 uv run python manage.py seed
 
-# 7. Executar a suite de testes (92 testes com pytest)
+# 7. Executar a suite de testes (pytest)
 uv run pytest
 
 # 8. Iniciar o servidor de desenvolvimento Django (Backend)
@@ -88,6 +88,30 @@ npm run dev
 
 > [!NOTE]
 > Se a porta 5432 estiver ocupada na sua máquina, altere no `compose.yaml` para `"5433:5432"` e no `.env` defina `DATABASE_URL=postgres://dwfa:dwfa@localhost:5433/dwfa`.
+
+### Modo de produção local (um só comando)
+
+Só precisa de Docker. Num clone limpo:
+
+```sh
+cp .env.example .env
+docker compose -f compose.prod.yaml up --build -d
+docker compose -f compose.prod.yaml exec backend python manage.py seed
+```
+
+Abrir **http://localhost** (porta 80 ocupada? `HTTP_PORT=8080` no `.env`).
+
+| Serviço | Imagem | O que faz |
+|---|---|---|
+| `frontend` | `frontend/Dockerfile` (Node → Nginx) | Serve o `dist/` da SPA; `try_files` devolve o `index.html` a qualquer rota da SPA (F5 em `/orders` funciona); encaminha `/api/` e `/admin/` para o backend; serve `/static/` e `/media/` |
+| `backend` | `Dockerfile` (multi-stage, uv → Gunicorn) | Django em `config.settings.prod`; no arranque corre `migrate` e `collectstatic` (`docker/entrypoint.sh`) |
+| `worker` | a mesma do backend | Celery: recibo de pagamento e exportação de relatórios (o recibo aparece nos logs: `docker compose -f compose.prod.yaml logs worker`) |
+| `db` / `redis` | `postgres:16-alpine` / `redis:7-alpine` | Base de dados; cache (throttling) e broker |
+
+- **Uma só origem:** a SPA é construída com `VITE_API_URL=""` e chama a API em `http://localhost/api/...` através do Nginx, por isso não há CORS em produção.
+- **HTTPS:** as definições que o exigem (redirect, cookies `Secure`, HSTS) ficam ligadas por omissão e o `.env.example` desliga-as com `HTTPS_ENABLED=False`, porque o M2 corre em `http://localhost`.
+- **Parar e apagar os dados:** `docker compose -f compose.prod.yaml down -v`.
+- O CI repete estes passos em cada push (job **Docker (compose.prod)**): sobe a stack, faz o seed e testa a API, a SPA, o `try_files` e os estáticos através do Nginx.
 
 ---
 

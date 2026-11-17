@@ -1,0 +1,95 @@
+# Modo de produção local (M2 · ponto 8). Num clone limpo:
+#   cp .env.example .env
+#   docker compose -f compose.prod.yaml up --build -d
+#   docker compose -f compose.prod.yaml exec backend python manage.py seed
+#   → http://localhost
+#
+# Uma só origem: o Nginx (frontend) serve a SPA e encaminha /api/ e /admin/ para o
+# Gunicorn (backend). O migrate corre no arranque do backend (docker/entrypoint.sh).
+# As variáveis vêm do .env; as que dependem da rede do compose são fixadas aqui.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dwfa}
+      POSTGRES_USER: ${POSTGRES_USER:-dwfa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dwfa}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Cache do Django (contadores do throttling) e broker do Celery.
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DEBUG: "False"
+      DATABASE_URL: postgres://${POSTGRES_USER:-dwfa}:${POSTGRES_PASSWORD:-dwfa}@db:5432/${POSTGRES_DB:-dwfa}
+      REDIS_URL: redis://redis:6379
+      MEDIA_ROOT: /app/media
+    volumes:
+      - static_prod:/app/staticfiles
+      - media_prod:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Worker do Celery: recibo depois do pagamento e exportação de relatórios. Mesma imagem
+  # do backend, sem o entrypoint (o migrate já corre no backend; dois em paralelo colidiam).
+  worker:
+    build: .
+    entrypoint: []
+    command: ["celery", "-A", "config", "worker", "-l", "info"]
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DEBUG: "False"
+      DATABASE_URL: postgres://${POSTGRES_USER:-dwfa}:${POSTGRES_PASSWORD:-dwfa}@db:5432/${POSTGRES_DB:-dwfa}
+      REDIS_URL: redis://redis:6379
+      MEDIA_ROOT: /app/media
+    volumes:
+      - media_prod:/app/media
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - static_prod:/srv/static:ro
+      - media_prod:/srv/media:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata_prod: {}
+  static_prod: {}
+  media_prod: {}
