@@ -55,7 +55,7 @@ useOverlay(toRef(props, 'open'), {
               </button>
             </div>
           </header>
-          <div class="modal__body" data-lenis-prevent>
+          <div class="modal__body">
             <slot />
           </div>
         </div>

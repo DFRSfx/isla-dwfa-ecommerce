@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import 'vue-router'
 import ProductsView from '@/views/ProductsView.vue'
 import { onSessionExpired, useAuth } from '@/stores/auth'
-import { getLenis } from '@/utils/motion'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -26,28 +25,12 @@ const router = createRouter({
     if (to.path === from.path && to.hash === from.hash) return false
     if (to.path !== from.path) await wait(PAGE_TRANSITION_MS)
 
-    const lenis = getLenis()
     if (to.hash) {
-      const el = document.querySelector<HTMLElement>(to.hash)
-      if (!el) return { top: 0 }
-      if (lenis) {
-        lenis.scrollTo(el, { offset: HEADER_OFFSET })
-        return false
-      }
-      return { el: to.hash, top: -HEADER_OFFSET, behavior: 'smooth' }
+      return document.querySelector(to.hash)
+        ? { el: to.hash, top: -HEADER_OFFSET, behavior: 'smooth' }
+        : { top: 0 }
     }
-    if (savedPosition) {
-      if (lenis) {
-        lenis.scrollTo(savedPosition.top, { immediate: true })
-        return false
-      }
-      return savedPosition
-    }
-    if (lenis) {
-      lenis.scrollTo(0, { immediate: true })
-      return false
-    }
-    return { top: 0 }
+    return savedPosition ?? { top: 0 }
   },
   routes: [
     {
