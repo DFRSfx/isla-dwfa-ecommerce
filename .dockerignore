@@ -1,0 +1,18 @@
+# Contexto da imagem do backend: só código. Segredos e artefactos locais ficam fora.
+.env
+.env.*
+!.env.example
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+media
+staticfiles
+frontend
+docs
+*.sqlite3
+.claude
+.agents
