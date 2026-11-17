@@ -155,3 +155,14 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **O que a SPA usava e não estava no OpenAPI foi declarado na API, não na SPA** — a resposta de `POST /coupons/validate/` (`CouponValidateResponseSerializer`) e o envelope RFC 9457 (`APPEND_COMPONENTS` → `Problem`).
 - **`Product.attributes` (JSONField, migração `0008`)** — a SPA tinha `Product & { attributes? }` escrito à mão e mostrava um `<dl>` que, na API real, nunca vinha: o modelo não tinha o campo. Agora é um `DictField` de texto (objeto simples; listas e objetos aninhados → 400) e o seed preenche-o.
 - **CI: `npm run openapi:generate` + `git diff --exit-code src/api/schema.d.ts`** — com o diff do `schema.yaml` no job do backend, a cadeia serializer → `schema.yaml` → `schema.d.ts` → `type-check` fica verificada em cada push.
+
+### M2 — A SPA do grupo (ponto 11: uma linha por decisão)
+
+- **Cliente gerado** — `openapi-typescript` gera `src/api/schema.d.ts` a partir do `schema.yaml` (`npm run openapi:generate`); o `openapi-fetch` dá o cliente tipado e `src/types.ts` só tem aliases. Detalhe na secção "Só tipos gerados" acima.
+- **Onde vive a sessão** — access só em memória (store Pinia `auth`), refresh no `localStorage`; F5 repõe a sessão com `auth.init()` antes do guard decidir. Alternativa rejeitada: cookie `HttpOnly` (ver Ficha 03).
+- **Renovação do token** — um só sítio, `sendWithAuth()` em `api/client.ts`: num 401 renova uma vez, partilhada entre pedidos simultâneos, e repete; se falhar, `onSessionExpired` leva a `/login?next=`.
+- **Guard** — `router.beforeEach` com `meta.requiresAuth` (sem sessão → `/login?next=`) e `meta.role: 'gestores'` (cliente → catálogo). Protege o ecrã; quem recusa os dados é sempre a API (401/403/404).
+- **Erros** — a API responde RFC 9457 (`application/problem+json`, `invalid_params`, e cada campo com a sua lista); a SPA põe cada mensagem ao lado do seu campo (`aria-invalid`, `aria-describedby`) e mostra 409/429 como mensagem, não como ecrã de erro.
+- **CORS ou proxy** — em desenvolvimento, CORS (`CORS_ALLOWED_ORIGINS` com o Vite); em produção não há nenhum dos dois: o Nginx serve a SPA e a API na mesma origem.
+- **Nginx** — serve o `dist/` com `try_files` para o `index.html`, encaminha `/api/` e `/admin/` para o Gunicorn e serve `/static/` e `/media/`. Detalhe na secção "Contentores" acima.
+- **Sem biblioteca de componentes** — CSS próprio com tokens (`src/assets/tokens.css`); a interface não precisava de mais e é menos código de terceiros para explicar.
