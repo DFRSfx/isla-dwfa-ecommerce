@@ -97,3 +97,42 @@ jobs:
       - name: Production build (Vite)
         working-directory: frontend
         run: npm run build
+
+  docker:
+    name: Docker (compose.prod)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # O mesmo que o README pede num clone limpo.
+      - name: Start the production stack
+        run: |
+          cp .env.example .env
+          docker compose -f compose.prod.yaml up --build -d
+
+      - name: Seed demo data
+        run: docker compose -f compose.prod.yaml exec -T backend python manage.py seed
+
+      - name: Smoke test through Nginx (one origin)
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost/api/v1/products/ > /dev/null && break
+            sleep 2
+          done
+          # A API atrás do Nginx, com o seed
+          curl -fsS http://localhost/api/v1/products/ | grep -q '"count":40'
+          # A SPA e o fallback do try_files (F5 numa rota da SPA)
+          curl -fsS http://localhost/ | grep -q '<div id="app"'
+          curl -fsS http://localhost/orders | grep -q '<div id="app"'
+          # Estáticos do admin servidos pelo Nginx (collectstatic)
+          curl -fsS -o /dev/null http://localhost/static/admin/css/base.css
+          # Rota privada sem sessão continua a dar 401 (a API recusa, não o Nginx)
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/orders/)" = "401"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f compose.prod.yaml logs --tail=100
+
+      - name: Stop
+        if: always()
+        run: docker compose -f compose.prod.yaml down -v
