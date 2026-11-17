@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { OrderTrackingStep } from '@/types'
+import type { OrderTrackingStep } from '@/utils/orderTracking'
 
 const props = withDefaults(
   defineProps<{

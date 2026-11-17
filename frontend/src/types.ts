@@ -1,44 +1,39 @@
+/**
+ * Tipos da API: só aliases dos tipos gerados do OpenAPI (src/api/schema.d.ts).
+ *
+ * Nenhum tipo da API é escrito à mão aqui (M2 · ponto 2). Se um campo mudar num serializer:
+ *   uv run python manage.py spectacular --file schema.yaml
+ *   cd frontend && npm run openapi:generate
+ * e o `npm run type-check` falha onde a SPA usar o campo antigo. O CI verifica os dois passos.
+ */
 import type { components, paths } from '@/api/schema'
+
+type Schemas = components['schemas']
 
 export type ApiPaths = paths
 
-export type Product = components['schemas']['Product'] & {
-  attributes?: Record<string, unknown>
-}
-export type Category = components['schemas']['Category']
-export type Order = components['schemas']['Order'] & {
-  coupon_code?: string
-  discount_percent?: number
-}
-export type OrderItem = components['schemas']['OrderItem']
-export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'cancelled'
-export type Payment = components['schemas']['Payment']
-export type Review = components['schemas']['Review']
-export type Me = components['schemas']['Me']
+export type Product = Schemas['Product']
+export type Category = Schemas['Category']
+export type Order = Schemas['Order']
+export type OrderItem = Schemas['OrderItem']
+export type OrderStatus = Schemas['OrderStatusEnum']
+export type Payment = Schemas['Payment']
+export type Review = Schemas['Review']
+export type Me = Schemas['Me']
+export type Coupon = Schemas['Coupon']
+export type CouponValidation = Schemas['CouponValidateResponse']
 
-export interface OrderTrackingStep {
-  name: string
-  timestamp: string
-  isCompleted: boolean
-}
+/** Resposta de POST /auth/token/ (login). */
+export type TokenPair = Schemas['TokenObtainPair']
+/** Resposta de POST /auth/token/refresh/ (com rotação, traz um refresh novo). */
+export type TokenRefreshResponse = Schemas['TokenRefresh']
 
-export interface TokenPair {
-  access: string
-  refresh: string
-}
+/** Corpo de erro RFC 9457 (application/problem+json), declarado no OpenAPI. */
+export type Problem = Schemas['Problem']
 
-export interface Paginated<T> {
-  count: number
-  next: string | null
-  previous: string | null
-  results: T[]
-}
-
-export interface Problem {
-  type?: string
-  title?: string
-  status?: number
-  detail?: string
-  instance?: string
-  [key: string]: unknown
-}
+/* Envelopes do PageNumberPagination, um por recurso, como o OpenAPI os gera. */
+export type ProductPage = Schemas['PaginatedProductList']
+export type CategoryPage = Schemas['PaginatedCategoryList']
+export type OrderPage = Schemas['PaginatedOrderList']
+export type ReviewPage = Schemas['PaginatedReviewList']
+export type CouponPage = Schemas['PaginatedCouponList']

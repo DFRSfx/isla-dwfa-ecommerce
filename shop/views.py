@@ -28,6 +28,7 @@ from .reports import enqueue_orders_report, task_status_for
 from .serializers import (
     CategorySerializer,
     CouponSerializer,
+    CouponValidateResponseSerializer,
     CouponValidateSerializer,
     CustomerSerializer,
     GestorOrderSerializer,
@@ -279,7 +280,7 @@ class CouponViewSet(viewsets.ModelViewSet):
     @extend_schema(
         request=CouponValidateSerializer,
         responses={
-            200: OpenApiResponse(description="Coupon is valid"),
+            200: CouponValidateResponseSerializer,
             400: OpenApiResponse(description="Invalid or expired coupon"),
         },
     )

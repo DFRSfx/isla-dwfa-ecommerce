@@ -150,6 +150,36 @@ SPECTACULAR_SETTINGS = {
     # Tipos de pedido separados (CouponRequest, OrderRequest…): sem isto o corpo de um POST
     # exigia os campos só de leitura (id, times_used…) e o cliente tipado da SPA não compilava.
     "COMPONENT_SPLIT_REQUEST": True,
+    # O corpo de erro RFC 9457 que core/exceptions.py devolve em todos os 4xx/5xx. Declarado
+    # aqui para a SPA ter o tipo gerado (components['schemas']['Problem']) e não um à mão.
+    "APPEND_COMPONENTS": {
+        "schemas": {
+            "Problem": {
+                "type": "object",
+                "description": "RFC 9457 Problem Details (application/problem+json). "
+                "Os erros de validação repetem cada campo com a lista de mensagens.",
+                "properties": {
+                    "type": {"type": "string"},
+                    "title": {"type": "string"},
+                    "status": {"type": "integer"},
+                    "detail": {"type": "string"},
+                    "instance": {"type": "string", "nullable": True},
+                    "invalid_params": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {"type": "string"},
+                                "reason": {"type": "string"},
+                            },
+                            "required": ["name", "reason"],
+                        },
+                    },
+                },
+                "additionalProperties": True,
+            }
+        }
+    },
 }
 
 SIMPLE_JWT = {

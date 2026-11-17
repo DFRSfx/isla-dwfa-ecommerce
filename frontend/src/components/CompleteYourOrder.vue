@@ -5,7 +5,7 @@ import { get } from '@/api/client'
 import { useBagActions } from '@/composables/useBagActions'
 import { formatPrice } from '@/utils/format'
 import { badgeFor, SIZES, stockState, type Size } from '@/utils/product'
-import type { Paginated, Product } from '@/types'
+import type { Product, ProductPage } from '@/types'
 import GarmentFigure from '@/components/GarmentFigure.vue'
 
 const props = withDefaults(
@@ -27,7 +27,7 @@ const sizes = reactive<Record<number, Size>>({})
 
 onMounted(async () => {
   try {
-    const page = await get<Paginated<Product>>('/api/v1/products/', { in_stock: 'true' })
+    const page = await get<ProductPage>('/api/v1/products/', { in_stock: 'true' })
     pool.value = page.results
     status.value = 'ok'
   } catch {

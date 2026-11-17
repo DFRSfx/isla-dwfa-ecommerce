@@ -26,6 +26,9 @@ class Product(models.Model):
     slug = models.SlugField(max_length=220, unique=True)
     sku = models.CharField(max_length=50, unique=True)
     description = models.TextField(blank=True)
+    # Características livres do artigo (material, cor, corte…): objeto simples chave → valor,
+    # mostrado num <dl> no detalhe da SPA. JSONB no PostgreSQL.
+    attributes = models.JSONField(default=dict, blank=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)

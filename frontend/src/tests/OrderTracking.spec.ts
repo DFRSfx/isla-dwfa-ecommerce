@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import OrderTracking from '@/components/OrderTracking.vue'
-import type { OrderTrackingStep } from '@/types'
+import type { OrderTrackingStep } from '@/utils/orderTracking'
 
 describe('OrderTracking', () => {
   it('mostra mensagem padrão quando não há passos de rastreio', () => {

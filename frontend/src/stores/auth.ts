@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { ApiError, get, post, setTokenProvider } from '@/api/client'
-import type { Me, TokenPair } from '@/types'
+import type { Me, TokenPair, TokenRefreshResponse } from '@/types'
 
 function getSavedRefresh(): string | null {
   try {
@@ -99,7 +99,7 @@ export const useAuth = defineStore('auth', () => {
     const token = refresh.value
     refreshing = (async () => {
       try {
-        const pair = await post<TokenPair>(
+        const pair = await post<TokenRefreshResponse>(
           '/api/v1/auth/token/refresh/',
           { refresh: token },
           { skipAuthRefresh: true },

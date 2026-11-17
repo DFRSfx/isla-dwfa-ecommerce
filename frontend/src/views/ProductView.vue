@@ -8,7 +8,7 @@ import { useCartStore, MAX_LINE_QTY } from '@/stores/cart'
 import { useBagActions } from '@/composables/useBagActions'
 import { formatDate, formatPrice } from '@/utils/format'
 import { SIZES, stockState, type Size } from '@/utils/product'
-import type { Paginated, Product, Review } from '@/types'
+import type { Product, ReviewPage } from '@/types'
 import GarmentFigure, { type GarmentView } from '@/components/GarmentFigure.vue'
 import ProductImage from '@/components/ProductImage.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
@@ -114,7 +114,7 @@ const {
   data: reviewsData,
   status: reviewsStatus,
   reload: reloadReviews,
-} = useFetch<Paginated<Review>>(() => get('/api/v1/reviews/', { product: Number(props.id) }))
+} = useFetch<ReviewPage>(() => get('/api/v1/reviews/', { product: Number(props.id) }))
 
 const reviews = computed(() => reviewsData.value?.results ?? [])
 const reviewCount = computed(() => reviewsData.value?.count ?? 0)
