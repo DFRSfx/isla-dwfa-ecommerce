@@ -276,3 +276,59 @@ def test_coupon_rule_once_per_customer_and_object_permission():
         client.patch(f"/api/v1/coupons/{coupon.id}/", {"discount_percent": 50}).status_code == 403
     )
     assert client.delete(f"/api/v1/coupons/{coupon.id}/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_duplicate_code_ignores_case_and_is_400_not_500():
+    """O código é guardado em maiúsculas: 'promo20' colide com 'PROMO20' → 400 no campo."""
+    CouponFactory(code="PROMO20")
+    api = gestor_client()
+    now = timezone.now()
+
+    response = api.post(
+        "/api/v1/coupons/",
+        {
+            "code": "  promo20 ",
+            "discount_percent": 10,
+            "valid_from": now.isoformat(),
+            "valid_to": (now + timedelta(days=5)).isoformat(),
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "code" in response.data
+    assert Coupon.objects.filter(code__iexact="promo20").count() == 1
+
+
+@pytest.mark.django_db
+def test_issued_coupon_code_and_percentage_are_immutable():
+    """Um cupão já emitido não muda de código nem de percentagem (contorno da regra)."""
+    coupon = CouponFactory(code="FIXO10", discount_percent=10)
+    api = gestor_client()
+
+    changed_code = api.patch(f"/api/v1/coupons/{coupon.pk}/", {"code": "OUTRO"}, format="json")
+    changed_pct = api.patch(
+        f"/api/v1/coupons/{coupon.pk}/", {"discount_percent": 90}, format="json"
+    )
+
+    assert changed_code.status_code == 400 and "code" in changed_code.data
+    assert changed_pct.status_code == 400 and "discount_percent" in changed_pct.data
+    coupon.refresh_from_db()
+    assert (coupon.code, coupon.discount_percent) == ("FIXO10", 10)
+
+
+@pytest.mark.django_db
+def test_gestor_can_still_deactivate_or_extend_an_issued_coupon():
+    coupon = CouponFactory(code="FIXO10", discount_percent=10, is_active=True)
+    api = gestor_client()
+
+    response = api.patch(
+        f"/api/v1/coupons/{coupon.pk}/",
+        {"is_active": False, "code": "fixo10", "discount_percent": 10},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    coupon.refresh_from_db()
+    assert coupon.is_active is False

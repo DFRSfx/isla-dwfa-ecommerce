@@ -83,6 +83,13 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // Só gestores: o guard esconde o ecrã, a API recusa na mesma (403) a quem não é.
+      path: '/gestao/cupoes',
+      name: 'gestao-cupoes',
+      component: () => import('@/views/GestaoCuponsView.vue'),
+      meta: { requiresAuth: true, role: 'gestores' },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),

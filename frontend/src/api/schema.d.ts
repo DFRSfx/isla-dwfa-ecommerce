@@ -675,7 +675,17 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
-        CouponValidate: {
+        CouponRequest: {
+            code: string;
+            discount_percent: number;
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_to: string;
+            max_uses?: number;
+            is_active?: boolean;
+        };
+        CouponValidateRequest: {
             code: string;
         };
         Customer: {
@@ -688,6 +698,11 @@ export interface components {
             address?: string;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        CustomerRequest: {
+            user: number;
+            phone?: string;
+            address?: string;
         };
         Me: {
             readonly id: number;
@@ -739,6 +754,20 @@ export interface components {
             quantity?: number;
             /** Format: decimal */
             readonly unit_price: string;
+        };
+        OrderItemNestedRequest: {
+            product: number;
+            quantity?: number;
+        };
+        OrderItemRequest: {
+            order: number;
+            product: number;
+            quantity?: number;
+        };
+        OrderRequest: {
+            coupon?: number | null;
+            shipping_address: string;
+            items?: components["schemas"]["OrderItemNestedRequest"][];
         };
         /**
          * @description * `pending` - Pending
@@ -883,8 +912,7 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Review"][];
         };
-        PatchedCoupon: {
-            readonly id?: number;
+        PatchedCouponRequest: {
             code?: string;
             discount_percent?: number;
             /** Format: date-time */
@@ -892,62 +920,24 @@ export interface components {
             /** Format: date-time */
             valid_to?: string;
             max_uses?: number;
-            readonly times_used?: number;
             is_active?: boolean;
-            readonly is_valid?: boolean;
-            /** Format: date-time */
-            readonly created_at?: string;
         };
-        PatchedCustomer: {
-            readonly id?: number;
+        PatchedCustomerRequest: {
             user?: number;
-            readonly username?: string;
-            /** Format: email */
-            readonly email?: string;
             phone?: string;
             address?: string;
-            /** Format: date-time */
-            readonly created_at?: string;
         };
-        PatchedOrder: {
-            readonly id?: number;
-            readonly customer?: number;
-            readonly customer_username?: string;
-            coupon?: number | null;
-            readonly coupon_code?: string;
-            readonly discount_percent?: number;
-            readonly status?: components["schemas"]["OrderStatusEnum"];
-            shipping_address?: string;
-            /**
-             * Format: decimal
-             * @default 0.00
-             */
-            readonly total: string;
-            items?: components["schemas"]["OrderItemNested"][];
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
-            /** Format: date-time */
-            readonly paid_at?: string | null;
-            /** Format: date-time */
-            readonly shipped_at?: string | null;
-            /** Format: date-time */
-            readonly cancelled_at?: string | null;
-            /** Format: date */
-            readonly estimated_delivery?: string | null;
-        };
-        PatchedOrderItem: {
-            readonly id?: number;
+        PatchedOrderItemRequest: {
             order?: number;
             product?: number;
-            readonly product_name?: string;
             quantity?: number;
-            /** Format: decimal */
-            readonly unit_price?: string;
         };
-        PatchedPayment: {
-            readonly id?: number;
+        PatchedOrderRequest: {
+            coupon?: number | null;
+            shipping_address?: string;
+            items?: components["schemas"]["OrderItemNestedRequest"][];
+        };
+        PatchedPaymentRequest: {
             order?: number;
             /** Format: decimal */
             amount?: string;
@@ -955,13 +945,9 @@ export interface components {
             provider?: string;
             transaction_id?: string | null;
             metadata?: unknown;
-            /** Format: date-time */
-            readonly created_at?: string;
         };
-        PatchedProduct: {
-            readonly id?: number;
+        PatchedProductRequest: {
             category?: number;
-            readonly category_name?: string;
             name?: string;
             slug?: string;
             sku?: string;
@@ -970,30 +956,12 @@ export interface components {
             price?: string;
             stock?: number;
             is_active?: boolean;
-            /** Format: uri */
-            readonly image_url?: string | null;
-            /** Format: uri */
-            readonly image_webp_url?: string | null;
-            /** Format: uri */
-            readonly image_thumb_url?: string | null;
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
         };
-        PatchedReview: {
-            readonly id?: number;
+        PatchedReviewRequest: {
             product?: number;
-            readonly product_name?: string;
-            readonly customer?: number;
-            readonly customer_username?: string;
             rating?: number;
             title?: string;
             comment?: string;
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
         };
         Payment: {
             readonly id: number;
@@ -1006,6 +974,15 @@ export interface components {
             metadata?: unknown;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        PaymentRequest: {
+            order: number;
+            /** Format: decimal */
+            amount: string;
+            status?: components["schemas"]["PaymentStatusEnum"];
+            provider?: string;
+            transaction_id?: string | null;
+            metadata?: unknown;
         };
         /**
          * @description * `pending` - Pending
@@ -1039,9 +1016,20 @@ export interface components {
             readonly updated_at: string;
         };
         /** @description Upload multipart; tipo/tamanho validados em shop/media.py · validated in shop/media.py. */
-        ProductImageUpload: {
-            /** Format: uri */
+        ProductImageUploadRequest: {
+            /** Format: binary */
             image: string;
+        };
+        ProductRequest: {
+            category: number;
+            name: string;
+            slug?: string;
+            sku?: string;
+            description?: string;
+            /** Format: decimal */
+            price: string;
+            stock?: number;
+            is_active?: boolean;
         };
         Review: {
             readonly id: number;
@@ -1056,6 +1044,12 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        ReviewRequest: {
+            product: number;
+            rating?: number;
+            title?: string;
+            comment?: string;
         };
         /** @description Corpo do 202 de um trabalho enfileirado · 202 body of a queued job (Ficha 05). */
         TaskAccepted: {
@@ -1076,13 +1070,18 @@ export interface components {
             error: string | null;
         };
         TokenObtainPair: {
-            username: string;
-            password: string;
             readonly access: string;
             readonly refresh: string;
         };
+        TokenObtainPairRequest: {
+            username: string;
+            password: string;
+        };
         TokenRefresh: {
             readonly access: string;
+            refresh: string;
+        };
+        TokenRefreshRequest: {
             refresh: string;
         };
     };
@@ -1190,9 +1189,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenObtainPair"];
-                "application/x-www-form-urlencoded": components["schemas"]["TokenObtainPair"];
-                "multipart/form-data": components["schemas"]["TokenObtainPair"];
+                "application/json": components["schemas"]["TokenObtainPairRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenObtainPairRequest"];
+                "multipart/form-data": components["schemas"]["TokenObtainPairRequest"];
             };
         };
         responses: {
@@ -1215,9 +1214,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenRefresh"];
-                "application/x-www-form-urlencoded": components["schemas"]["TokenRefresh"];
-                "multipart/form-data": components["schemas"]["TokenRefresh"];
+                "application/json": components["schemas"]["TokenRefreshRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenRefreshRequest"];
+                "multipart/form-data": components["schemas"]["TokenRefreshRequest"];
             };
         };
         responses: {
@@ -1317,9 +1316,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Coupon"];
-                "application/x-www-form-urlencoded": components["schemas"]["Coupon"];
-                "multipart/form-data": components["schemas"]["Coupon"];
+                "application/json": components["schemas"]["CouponRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CouponRequest"];
+                "multipart/form-data": components["schemas"]["CouponRequest"];
             };
         };
         responses: {
@@ -1367,9 +1366,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Coupon"];
-                "application/x-www-form-urlencoded": components["schemas"]["Coupon"];
-                "multipart/form-data": components["schemas"]["Coupon"];
+                "application/json": components["schemas"]["CouponRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CouponRequest"];
+                "multipart/form-data": components["schemas"]["CouponRequest"];
             };
         };
         responses: {
@@ -1416,9 +1415,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedCoupon"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedCoupon"];
-                "multipart/form-data": components["schemas"]["PatchedCoupon"];
+                "application/json": components["schemas"]["PatchedCouponRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCouponRequest"];
+                "multipart/form-data": components["schemas"]["PatchedCouponRequest"];
             };
         };
         responses: {
@@ -1441,9 +1440,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CouponValidate"];
-                "application/x-www-form-urlencoded": components["schemas"]["CouponValidate"];
-                "multipart/form-data": components["schemas"]["CouponValidate"];
+                "application/json": components["schemas"]["CouponValidateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CouponValidateRequest"];
+                "multipart/form-data": components["schemas"]["CouponValidateRequest"];
             };
         };
         responses: {
@@ -1498,9 +1497,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Customer"];
-                "application/x-www-form-urlencoded": components["schemas"]["Customer"];
-                "multipart/form-data": components["schemas"]["Customer"];
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
             };
         };
         responses: {
@@ -1548,9 +1547,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Customer"];
-                "application/x-www-form-urlencoded": components["schemas"]["Customer"];
-                "multipart/form-data": components["schemas"]["Customer"];
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
             };
         };
         responses: {
@@ -1597,9 +1596,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedCustomer"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedCustomer"];
-                "multipart/form-data": components["schemas"]["PatchedCustomer"];
+                "application/json": components["schemas"]["PatchedCustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCustomerRequest"];
+                "multipart/form-data": components["schemas"]["PatchedCustomerRequest"];
             };
         };
         responses: {
@@ -1669,9 +1668,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrderItem"];
-                "application/x-www-form-urlencoded": components["schemas"]["OrderItem"];
-                "multipart/form-data": components["schemas"]["OrderItem"];
+                "application/json": components["schemas"]["OrderItemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderItemRequest"];
+                "multipart/form-data": components["schemas"]["OrderItemRequest"];
             };
         };
         responses: {
@@ -1719,9 +1718,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrderItem"];
-                "application/x-www-form-urlencoded": components["schemas"]["OrderItem"];
-                "multipart/form-data": components["schemas"]["OrderItem"];
+                "application/json": components["schemas"]["OrderItemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderItemRequest"];
+                "multipart/form-data": components["schemas"]["OrderItemRequest"];
             };
         };
         responses: {
@@ -1768,9 +1767,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedOrderItem"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrderItem"];
-                "multipart/form-data": components["schemas"]["PatchedOrderItem"];
+                "application/json": components["schemas"]["PatchedOrderItemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrderItemRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOrderItemRequest"];
             };
         };
         responses: {
@@ -1823,9 +1822,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Order"];
-                "application/x-www-form-urlencoded": components["schemas"]["Order"];
-                "multipart/form-data": components["schemas"]["Order"];
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
             };
         };
         responses: {
@@ -1873,9 +1872,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Order"];
-                "application/x-www-form-urlencoded": components["schemas"]["Order"];
-                "multipart/form-data": components["schemas"]["Order"];
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
             };
         };
         responses: {
@@ -1929,9 +1928,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedOrder"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrder"];
-                "multipart/form-data": components["schemas"]["PatchedOrder"];
+                "application/json": components["schemas"]["PatchedOrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOrderRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOrderRequest"];
             };
         };
         responses: {
@@ -2018,9 +2017,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Payment"];
-                "application/x-www-form-urlencoded": components["schemas"]["Payment"];
-                "multipart/form-data": components["schemas"]["Payment"];
+                "application/json": components["schemas"]["PaymentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentRequest"];
+                "multipart/form-data": components["schemas"]["PaymentRequest"];
             };
         };
         responses: {
@@ -2068,9 +2067,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Payment"];
-                "application/x-www-form-urlencoded": components["schemas"]["Payment"];
-                "multipart/form-data": components["schemas"]["Payment"];
+                "application/json": components["schemas"]["PaymentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentRequest"];
+                "multipart/form-data": components["schemas"]["PaymentRequest"];
             };
         };
         responses: {
@@ -2117,9 +2116,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedPayment"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedPayment"];
-                "multipart/form-data": components["schemas"]["PatchedPayment"];
+                "application/json": components["schemas"]["PatchedPaymentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPaymentRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPaymentRequest"];
             };
         };
         responses: {
@@ -2174,9 +2173,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Product"];
-                "application/x-www-form-urlencoded": components["schemas"]["Product"];
-                "multipart/form-data": components["schemas"]["Product"];
+                "application/json": components["schemas"]["ProductRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ProductRequest"];
+                "multipart/form-data": components["schemas"]["ProductRequest"];
             };
         };
         responses: {
@@ -2224,9 +2223,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Product"];
-                "application/x-www-form-urlencoded": components["schemas"]["Product"];
-                "multipart/form-data": components["schemas"]["Product"];
+                "application/json": components["schemas"]["ProductRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ProductRequest"];
+                "multipart/form-data": components["schemas"]["ProductRequest"];
             };
         };
         responses: {
@@ -2273,9 +2272,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedProduct"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedProduct"];
-                "multipart/form-data": components["schemas"]["PatchedProduct"];
+                "application/json": components["schemas"]["PatchedProductRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedProductRequest"];
+                "multipart/form-data": components["schemas"]["PatchedProductRequest"];
             };
         };
         responses: {
@@ -2301,7 +2300,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["ProductImageUpload"];
+                "multipart/form-data": components["schemas"]["ProductImageUploadRequest"];
             };
         };
         responses: {
@@ -2402,9 +2401,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Review"];
-                "application/x-www-form-urlencoded": components["schemas"]["Review"];
-                "multipart/form-data": components["schemas"]["Review"];
+                "application/json": components["schemas"]["ReviewRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReviewRequest"];
+                "multipart/form-data": components["schemas"]["ReviewRequest"];
             };
         };
         responses: {
@@ -2452,9 +2451,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Review"];
-                "application/x-www-form-urlencoded": components["schemas"]["Review"];
-                "multipart/form-data": components["schemas"]["Review"];
+                "application/json": components["schemas"]["ReviewRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReviewRequest"];
+                "multipart/form-data": components["schemas"]["ReviewRequest"];
             };
         };
         responses: {
@@ -2501,9 +2500,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedReview"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedReview"];
-                "multipart/form-data": components["schemas"]["PatchedReview"];
+                "application/json": components["schemas"]["PatchedReviewRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReviewRequest"];
+                "multipart/form-data": components["schemas"]["PatchedReviewRequest"];
             };
         };
         responses: {

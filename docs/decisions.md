@@ -139,3 +139,12 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **HTTPS por variável, seguro por omissão (`HTTPS_ENABLED`, default `True`)** — liga redirect, cookies `Secure` e HSTS; o `.env.example` desliga-o porque o M2 corre em `http://localhost`, e o `check --deploy` do CI corre com o valor por omissão. Alternativa rejeitada: desligar as definições no próprio `prod.py`.
 - **Email por variável (`EMAIL_BACKEND`, SMTP por omissão)** — sem servidor de email no M2, o `.env.example` escolhe a consola e o recibo aparece nos logs do worker.
 - **Job de CI `Docker (compose.prod)`** — repete em cada push o que o README pede num clone limpo (sobe a stack, seed, e testa API, SPA, `try_files` e estáticos através do Nginx), para o ponto 8 não depender de alguém se lembrar de testar à mão.
+
+### M2 — Ecrã de gestão de cupões (pontos 2, 6 e 9 · recurso Coupon)
+
+- **`/gestao/cupoes` na SPA, só para o grupo `gestores` (`meta.role`), em vez do admin do Django** — o ponto 6 pede os dois papéis *na SPA* e o ponto 9 um ecrã com Vitest, quatro estados e erros por campo; o admin não passa pela API nem pelo `IsGestor`, e obrigaria a dar `is_staff` ao gestor. A interface esconde (guard + link só no menu do gestor); a API recusa na mesma ao cliente (`403`).
+- **O ecrã usa só o cliente tipado (`api.GET/POST/PATCH`) e tipos gerados (`Coupon`, `CouponRequest`, `PaginatedCouponList`)** — nenhum tipo do recurso escrito à mão; mudar um campo do `CouponSerializer` parte o `type-check`.
+- **`COMPONENT_SPLIT_REQUEST: True` no drf-spectacular** — sem tipos de pedido separados, o corpo do `POST` exigia campos só de leitura (`id`, `times_used`, `created_at`) e o cliente tipado não compilava. Alternativa rejeitada: um tipo de pedido escrito à mão na SPA.
+- **Ação própria do recurso: ativar/desativar; sem editar código nem percentagem** — um cupão emitido não muda de código nem de desconto (a API devolve 400); a interface não oferece essa edição.
+- **O estado de um cupão inválido diz porquê (Agendado / Esgotado / Expirado)** — a validade é decidida pelo servidor (`is_valid`); a SPA só usa as datas e utilizações da mesma resposta para explicar.
+- **Unicidade do código sem distinguir maiúsculas (correção ao M1)** — o código é guardado em maiúsculas depois do `UniqueValidator` do modelo; `"promo20"` passava a validação e a BD respondia 500 contra `PROMO20`.

@@ -27,7 +27,7 @@ export function useFetch<T>(load: () => Promise<T>) {
     } catch (e) {
       if (id !== latest) return
       status.value = 'error'
-      error.value = e instanceof ApiError ? e.message : 'Network error'
+      error.value = e instanceof ApiError ? e.message : 'Sem ligação ao servidor.'
       errorStatus.value = e instanceof ApiError ? e.status : null
     }
   }

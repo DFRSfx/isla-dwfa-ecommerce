@@ -96,4 +96,34 @@ describe('router guard (sessão ao recarregar a página)', () => {
     await router.push('/login?next=//evil.example')
     expect(router.currentRoute.value.name).toBe('orders')
   })
+  it('/gestao/cupoes: um cliente com sessão não entra (volta ao catálogo)', async () => {
+    localStorage.setItem('refresh', 'r1')
+    setActivePinia(createPinia())
+
+    await router.push('/gestao/cupoes')
+    expect(router.currentRoute.value.name).toBe('products')
+  })
+
+  it('/gestao/cupoes: o gestor entra', async () => {
+    localStorage.setItem('refresh', 'r1')
+    setActivePinia(createPinia())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<(...args: unknown[]) => Promise<unknown>>((url: unknown) => {
+        const u = String(url)
+        if (u.includes('/auth/token/refresh/')) return reply(200, { access: 'a1' })
+        if (u.includes('/me/')) return reply(200, { id: 2, username: 'gestor', groups: ['gestores'] })
+        return reply(404)
+      }),
+    )
+
+    await router.push('/gestao/cupoes')
+    expect(router.currentRoute.value.name).toBe('gestao-cupoes')
+  })
+
+  it('/gestao/cupoes sem sessão vai para o login com ?next', async () => {
+    await router.push('/gestao/cupoes')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.next).toBe('/gestao/cupoes')
+  })
 })
