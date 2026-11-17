@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { get } from '@/api/client'
-import type { Category, Paginated } from '@/types'
+import type { Category, CategoryPage } from '@/types'
 
 /**
  * Categories rarely change, but several components need them (catalogue chips,
@@ -11,7 +11,7 @@ let pending: Promise<Category[]> | null = null
 
 function load(): Promise<Category[]> {
   if (!pending) {
-    pending = get<Paginated<Category>>('/api/v1/categories/')
+    pending = get<CategoryPage>('/api/v1/categories/')
       .then((page) => page.results)
       .catch((e: unknown) => {
         pending = null // allow a retry later

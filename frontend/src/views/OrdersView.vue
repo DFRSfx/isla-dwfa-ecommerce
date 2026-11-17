@@ -7,7 +7,7 @@ import { formatDate, formatPrice, fromCents, toCents } from '@/utils/format'
 import { buildTrackingSteps } from '@/utils/orderTracking'
 import OrderStatusBadge from '@/components/OrderStatusBadge.vue'
 import OrderTracking from '@/components/OrderTracking.vue'
-import type { Paginated, Order, OrderStatus } from '@/types'
+import type { Order, OrderPage, OrderStatus } from '@/types'
 
 const PAGE_SIZE = 20
 
@@ -61,7 +61,7 @@ function goTo(p: number): void {
 }
 
 /* ---------- Data: everything comes from GET /api/v1/orders/ ---------- */
-const { data, status, error, reload } = useFetch<Paginated<Order>>(() =>
+const { data, status, error, reload } = useFetch<OrderPage>(() =>
   get('/api/v1/orders/', {
     status: statusFilter.value || undefined,
     page: page.value > 1 ? page.value : undefined,
@@ -179,7 +179,7 @@ async function pay(order: Order): Promise<void> {
                 <h2 :id="`order-${order.id}`" class="card__title">Encomenda #{{ order.id }}</h2>
                 <time class="card__date" :datetime="order.created_at">{{ formatDate(order.created_at, true) }}</time>
               </div>
-              <OrderStatusBadge :status="order.status as OrderStatus" :labels="STATUS_LABELS" />
+              <OrderStatusBadge :status="order.status" :labels="STATUS_LABELS" />
             </header>
 
             <div class="card__grid">

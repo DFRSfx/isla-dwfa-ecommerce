@@ -1,4 +1,11 @@
-import type { Order, OrderTrackingStep } from '@/types'
+import type { Order } from '@/types'
+
+/** Um passo do acompanhamento no ecrã (tipo da interface, não da API). */
+export interface OrderTrackingStep {
+  name: string
+  timestamp: string
+  isCompleted: boolean
+}
 
 function when(iso: string | null | undefined): string {
   if (!iso) return ''

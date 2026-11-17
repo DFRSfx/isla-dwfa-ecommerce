@@ -461,7 +461,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: Coupon is valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponValidateResponse'
+          description: ''
         '400':
           description: Invalid or expired coupon
   /api/v1/customers/:
@@ -1928,6 +1932,28 @@ components:
           maxLength: 50
       required:
       - code
+    CouponValidateResponse:
+      type: object
+      description: Resposta de POST /coupons/validate/ — declarada para a SPA ter
+        o tipo gerado.
+      properties:
+        valid:
+          type: boolean
+        id:
+          type: integer
+        code:
+          type: string
+        discount_percent:
+          type: integer
+        valid_until:
+          type: string
+          format: date-time
+      required:
+      - code
+      - discount_percent
+      - id
+      - valid
+      - valid_until
     Customer:
       type: object
       properties:
@@ -2485,6 +2511,12 @@ components:
           maxLength: 50
         description:
           type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 200
         price:
           type: string
           format: decimal
@@ -2575,6 +2607,35 @@ components:
         * `completed` - Completed
         * `failed` - Failed
         * `refunded` - Refunded
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details (application/problem+json). Os erros de
+        validação repetem cada campo com a lista de mensagens.
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          nullable: true
+        invalid_params:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              reason:
+                type: string
+            required:
+            - name
+            - reason
+      additionalProperties: true
     Product:
       type: object
       properties:
@@ -2598,6 +2659,11 @@ components:
           maxLength: 50
         description:
           type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 200
         price:
           type: string
           format: decimal
@@ -2672,6 +2738,12 @@ components:
           maxLength: 50
         description:
           type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 200
         price:
           type: string
           format: decimal

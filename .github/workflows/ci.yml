@@ -75,6 +75,13 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # Cadeia do contrato: serializers → schema.yaml (job backend) → schema.d.ts (aqui) → type-check
+      - name: Generated API types match schema.yaml
+        working-directory: frontend
+        run: |
+          npm run openapi:generate
+          git diff --exit-code src/api/schema.d.ts
+
       - name: Type check (vue-tsc)
         working-directory: frontend
         run: npm run type-check

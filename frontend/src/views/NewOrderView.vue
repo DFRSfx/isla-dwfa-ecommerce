@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { post, ApiError } from '@/api/client'
+import type { CouponValidation } from '@/types'
 import { useCartStore, MAX_LINE_QTY, type StockAdjustment } from '@/stores/cart'
 import { useConfirmRemove } from '@/composables/useBagActions'
 import { formatPrice, fromCents, toCents } from '@/utils/format'
@@ -95,16 +96,9 @@ function orderItems(): { product: number; quantity: number }[] {
 }
 
 /* ---------- Coupon ---------- */
-interface CouponResponse {
-  valid: boolean
-  id: number
-  code: string
-  discount_percent: number
-}
-
 const couponCode = ref('')
 const couponValidating = ref(false)
-const appliedCoupon = ref<CouponResponse | null>(null)
+const appliedCoupon = ref<CouponValidation | null>(null)
 const couponError = ref<string | null>(null)
 const couponInput = ref<HTMLInputElement | null>(null)
 
@@ -123,7 +117,7 @@ async function applyCoupon(): Promise<void> {
   couponError.value = null
   couponValidating.value = true
   try {
-    const res = await post<CouponResponse>('/api/v1/coupons/validate/', { code })
+    const res = await post<CouponValidation>('/api/v1/coupons/validate/', { code })
     appliedCoupon.value = res
   } catch (e) {
     appliedCoupon.value = null
