@@ -85,13 +85,13 @@ class Command(BaseCommand):
                         "shop_review",
                         "shop_coupon",
                     ]:
-                        try:
-                            cursor.execute(
-                                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
-                                f"COALESCE((SELECT MAX(id) FROM {table}), 1));"
-                            )
-                        except Exception:
-                            pass
+                        # Sem try/except: dentro do @transaction.atomic, um erro engolido aqui
+                        # abortava a transação e a query seguinte falhava com uma mensagem
+                        # enganadora ("current transaction is aborted").
+                        cursor.execute(
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                            f"COALESCE((SELECT MAX(id) FROM {table}), 1));"
+                        )
 
         sync_sequences()
 
