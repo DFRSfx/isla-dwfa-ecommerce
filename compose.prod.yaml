@@ -1,6 +1,6 @@
 # Modo de produção local (M2 · ponto 8). Num clone limpo:
 #   cp .env.example .env
-#   docker compose -f compose.prod.yaml up --build -d
+#   docker compose -f compose.prod.yaml up --build -d --wait
 #   docker compose -f compose.prod.yaml exec backend python manage.py seed
 #   → http://localhost
 #
@@ -51,6 +51,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # Saudável só quando o Gunicorn responde, ou seja, depois do migrate do entrypoint.
+    # `up --wait` espera por isto: o seed nunca corre contra tabelas que ainda não existem.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
     restart: unless-stopped
 
   # Worker do Celery: recibo depois do pagamento e exportação de relatórios. Mesma imagem
@@ -70,7 +82,7 @@ services:
       - media_prod:/app/media
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
@@ -86,7 +98,8 @@ services:
       - static_prod:/srv/static:ro
       - media_prod:/srv/media:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

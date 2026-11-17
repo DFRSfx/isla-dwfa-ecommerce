@@ -95,7 +95,7 @@ Só precisa de Docker. Num clone limpo:
 
 ```sh
 cp .env.example .env
-docker compose -f compose.prod.yaml up --build -d
+docker compose -f compose.prod.yaml up --build -d --wait   # só devolve quando o backend está saudável (migrate feito)
 docker compose -f compose.prod.yaml exec backend python manage.py seed
 ```
 
