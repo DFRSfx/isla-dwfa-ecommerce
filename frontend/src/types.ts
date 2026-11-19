@@ -22,6 +22,7 @@ export type Review = Schemas['Review']
 export type Me = Schemas['Me']
 export type Coupon = Schemas['Coupon']
 export type CouponValidation = Schemas['CouponValidateResponse']
+export type FeaturedCoupon = Schemas['FeaturedCoupon']
 
 /** Tipos de pedido para o recurso Review (gerados com COMPONENT_SPLIT_REQUEST). */
 export type ReviewRequest = Schemas['ReviewRequest']

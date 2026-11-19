@@ -206,6 +206,23 @@ export interface paths {
         patch: operations["v1_coupons_partial_update"];
         trace?: never;
     };
+    "/api/v1/coupons/featured/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cupão atualmente em destaque na barra da loja (público; só se estiver válido). */
+        get: operations["v1_coupons_featured_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coupons/validate/": {
         parameters: {
             query?: never;
@@ -671,6 +688,7 @@ export interface components {
             max_uses?: number;
             readonly times_used: number;
             is_active?: boolean;
+            is_featured?: boolean;
             readonly is_valid: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -684,6 +702,7 @@ export interface components {
             valid_to: string;
             max_uses?: number;
             is_active?: boolean;
+            is_featured?: boolean;
         };
         CouponValidateRequest: {
             code: string;
@@ -712,6 +731,11 @@ export interface components {
             user: number;
             phone?: string;
             address?: string;
+        };
+        /** @description Resposta de GET /coupons/featured/ — só código e percentagem para a barra da loja. */
+        FeaturedCoupon: {
+            code: string;
+            discount_percent: number;
         };
         Me: {
             readonly id: number;
@@ -930,6 +954,7 @@ export interface components {
             valid_to?: string;
             max_uses?: number;
             is_active?: boolean;
+            is_featured?: boolean;
         };
         PatchedCustomerRequest: {
             user?: number;
@@ -1460,6 +1485,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Coupon"];
                 };
+            };
+        };
+    };
+    v1_coupons_featured_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturedCoupon"];
+                };
+            };
+            /** @description No active featured coupon */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

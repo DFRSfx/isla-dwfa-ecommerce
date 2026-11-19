@@ -425,10 +425,15 @@ class CouponSerializer(serializers.ModelSerializer):
             "max_uses",
             "times_used",
             "is_active",
+            "is_featured",
             "is_valid",
             "created_at",
         ]
         read_only_fields = ["id", "times_used", "is_valid", "created_at"]
+        # A unicidade de `code` (case-insensitive) é validada em validate_code e a de
+        # `is_featured` é trocada atomicamente em create()/update() + UniqueConstraint na BD.
+        validators = []
+        extra_kwargs = {"is_featured": {"validators": []}}
 
     def get_is_valid(self, obj) -> bool:
         return obj.is_valid()
@@ -457,13 +462,59 @@ class CouponSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        valid_from = attrs.get("valid_from") or (
-            self.instance.valid_from if self.instance else timezone.now()
-        )
+        now = timezone.now()
+        valid_from = attrs.get("valid_from") or (self.instance.valid_from if self.instance else now)
         valid_to = attrs.get("valid_to") or (self.instance.valid_to if self.instance else None)
         if valid_from and valid_to and valid_to <= valid_from:
             raise serializers.ValidationError({"valid_to": "valid_to must be after valid_from."})
+
+        is_active = attrs.get(
+            "is_active", self.instance.is_active if self.instance is not None else True
+        )
+        is_featured = attrs.get(
+            "is_featured", self.instance.is_featured if self.instance is not None else False
+        )
+        max_uses = attrs.get(
+            "max_uses", self.instance.max_uses if self.instance is not None else 100
+        )
+        times_used = self.instance.times_used if self.instance is not None else 0
+
+        # Desativar um cupão destacado limpa automaticamente o destaque.
+        if attrs.get("is_active") is False and attrs.get("is_featured") is not True:
+            attrs["is_featured"] = False
+            is_featured = False
+
+        if is_featured:
+            within_window = (
+                valid_from is not None and valid_to is not None and valid_from <= now <= valid_to
+            )
+            if not is_active or not within_window or times_used >= max_uses:
+                raise serializers.ValidationError(
+                    {"is_featured": "Only an active, valid coupon can be featured."}
+                )
+
         return attrs
+
+    def create(self, validated_data):
+        with transaction.atomic():
+            if validated_data.get("is_featured"):
+                Coupon.objects.filter(is_featured=True).update(is_featured=False)
+            return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        with transaction.atomic():
+            if validated_data.get("is_featured"):
+                Coupon.objects.filter(is_featured=True).exclude(pk=instance.pk).update(
+                    is_featured=False
+                )
+            return super().update(instance, validated_data)
+
+
+class FeaturedCouponSerializer(serializers.Serializer):
+    """Resposta de GET /coupons/featured/ — só código e percentagem para a barra da loja."""
+
+    code = serializers.CharField()
+    discount_percent = serializers.IntegerField()
 
 
 class CouponValidateSerializer(serializers.Serializer):

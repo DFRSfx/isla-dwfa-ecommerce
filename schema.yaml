@@ -434,6 +434,26 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/coupons/featured/:
+    get:
+      operationId: v1_coupons_featured_retrieve
+      description: Cupão atualmente em destaque na barra da loja (público; só se estiver
+        válido).
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedCoupon'
+          description: ''
+        '204':
+          description: No active featured coupon
   /api/v1/coupons/validate/:
     post:
       operationId: v1_coupons_validate_create
@@ -1883,6 +1903,8 @@ components:
           readOnly: true
         is_active:
           type: boolean
+        is_featured:
+          type: boolean
         is_valid:
           type: boolean
           readOnly: true
@@ -1921,6 +1943,8 @@ components:
           maximum: 2147483647
           minimum: 0
         is_active:
+          type: boolean
+        is_featured:
           type: boolean
       required:
       - code
@@ -2002,6 +2026,18 @@ components:
           maxLength: 255
       required:
       - user
+    FeaturedCoupon:
+      type: object
+      description: Resposta de GET /coupons/featured/ — só código e percentagem para
+        a barra da loja.
+      properties:
+        code:
+          type: string
+        discount_percent:
+          type: integer
+      required:
+      - code
+      - discount_percent
     Me:
       type: object
       properties:
@@ -2438,6 +2474,8 @@ components:
           maximum: 2147483647
           minimum: 0
         is_active:
+          type: boolean
+        is_featured:
           type: boolean
     PatchedCustomerRequest:
       type: object

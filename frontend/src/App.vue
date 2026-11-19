@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { useFeaturedCoupon } from '@/stores/featuredCoupon'
 import SiteHeader from '@/components/SiteHeader.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import CartDrawer from '@/components/CartDrawer.vue'
@@ -9,10 +10,12 @@ import SizeGuideModal from '@/components/SizeGuideModal.vue'
 import ToastHost from '@/components/ToastHost.vue'
 
 const auth = useAuth()
+const featuredCoupon = useFeaturedCoupon()
 const authReady = ref(false)
 const sizeGuideOpen = ref(false)
 
 onMounted(async () => {
+  void featuredCoupon.load()
   try {
     await auth.init()
   } finally {
@@ -27,8 +30,12 @@ onMounted(async () => {
 
     <div class="announcement micro" role="note">
       <span>Entrega gratuita em encomendas superiores a 75€</span>
-      <span class="announcement__extra" aria-hidden="true">·</span>
-      <span class="announcement__extra">Utiliza o cupão BEMVINDO10</span>
+      <template v-if="featuredCoupon.coupon">
+        <span class="announcement__extra" aria-hidden="true">·</span>
+        <span class="announcement__extra">
+          Utiliza o cupão {{ featuredCoupon.coupon.code }} (−{{ featuredCoupon.coupon.discount_percent }}%)
+        </span>
+      </template>
     </div>
 
     <SiteHeader :auth-ready="authReady" />
