@@ -148,6 +148,8 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **Ação própria do recurso: ativar/desativar; sem editar código nem percentagem** — um cupão emitido não muda de código nem de desconto (a API devolve 400); a interface não oferece essa edição.
 - **O estado de um cupão inválido diz porquê (Agendado / Esgotado / Expirado)** — a validade é decidida pelo servidor (`is_valid`); a SPA só usa as datas e utilizações da mesma resposta para explicar.
 - **Unicidade do código sem distinguir maiúsculas (correção ao M1)** — o código é guardado em maiúsculas depois do `UniqueValidator` do modelo; `"promo20"` passava a validação e a BD respondia 500 contra `PROMO20`.
+- **Cupão em destaque único na barra da loja (`Coupon.is_featured`, migração `0009`)** — `UniqueConstraint` parcial (`condition=Q(is_featured=True)`) garante no máximo 1 cupão em destaque; `GET /api/v1/coupons/featured/` (`AllowAny`) expõe apenas `{code, discount_percent}` se estiver válido (ou `204`), substituindo o `BEMVINDO10` hardcoded em `App.vue`.
+- **Permissões `shop.*` no grupo `gestores` (seed)** — o `gestor` mantém `is_superuser=False` (menor privilégio), mas passa a poder gerir os modelos da loja no `/admin/` (categorias, produtos, encomendas, cupões).
 
 ### M2 — Ecrã "As minhas avaliações" (pontos 2, 6 e 9 · recurso Review)
 

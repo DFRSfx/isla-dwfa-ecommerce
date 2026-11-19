@@ -300,6 +300,7 @@ class Coupon(models.Model):
     max_uses = models.PositiveIntegerField(default=100)
     times_used = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    is_featured = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -316,6 +317,11 @@ class Coupon(models.Model):
             models.CheckConstraint(
                 condition=models.Q(valid_to__gt=models.F("valid_from")),
                 name="shop_coupon_valid_to_gt_from",
+            ),
+            models.UniqueConstraint(
+                fields=["is_featured"],
+                condition=models.Q(is_featured=True),
+                name="shop_coupon_single_featured",
             ),
         ]
         indexes = [

@@ -31,6 +31,7 @@ from .serializers import (
     CouponValidateResponseSerializer,
     CouponValidateSerializer,
     CustomerSerializer,
+    FeaturedCouponSerializer,
     GestorOrderSerializer,
     OrderItemSerializer,
     OrderSerializer,
@@ -309,6 +310,20 @@ class CouponViewSet(viewsets.ModelViewSet):
                 "valid_until": coupon.valid_to,
             }
         )
+
+    @extend_schema(
+        responses={
+            200: FeaturedCouponSerializer,
+            204: OpenApiResponse(description="No active featured coupon"),
+        }
+    )
+    @action(detail=False, methods=["get"], permission_classes=[AllowAny])
+    def featured(self, request):
+        """Cupão atualmente em destaque na barra da loja (público; só se estiver válido)."""
+        coupon = Coupon.objects.filter(is_featured=True, is_active=True).first()
+        if coupon is None or not coupon.is_valid():
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response({"code": coupon.code, "discount_percent": coupon.discount_percent})
 
 
 class OrdersReportView(APIView):

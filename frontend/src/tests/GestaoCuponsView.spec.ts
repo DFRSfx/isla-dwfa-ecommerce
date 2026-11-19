@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
 import type { components } from '@/api/schema'
+import { useFeaturedCoupon } from '@/stores/featuredCoupon'
 
 type Coupon = components['schemas']['Coupon']
 
@@ -23,6 +25,7 @@ function coupon(overrides: Partial<Coupon> = {}): Coupon {
     max_uses: 100,
     times_used: 5,
     is_active: true,
+    is_featured: false,
     is_valid: true,
     created_at: '2026-11-01T00:00:00Z',
     ...overrides,
@@ -70,6 +73,7 @@ async function fillForm(wrapper: ReturnType<typeof mount>) {
 
 describe('GestaoCuponsView (ecrã do gestor · recurso Coupon)', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     route.query = {}
   })
   afterEach(() => {
@@ -208,6 +212,53 @@ describe('GestaoCuponsView (ecrã do gestor · recurso Coupon)', () => {
     })
     expect(wrapper.find('tbody tr').text()).toContain('Inativo')
     expect(wrapper.find('tbody tr').text()).toContain('Ativar')
+  })
+
+  it('destacar um cupão envia PATCH is_featured=true, retira destaque do anterior e atualiza a barra', async () => {
+    const calls = stubApi({
+      'GET /api/v1/coupons/': () =>
+        json(
+          200,
+          page([
+            coupon({ id: 1, code: 'BEMVINDO10', discount_percent: 10, is_featured: true }),
+            coupon({ id: 2, code: 'PROMO20', discount_percent: 20, is_featured: false }),
+          ]),
+        ),
+      'PATCH /api/v1/coupons/2/': () =>
+        json(200, coupon({ id: 2, code: 'PROMO20', discount_percent: 20, is_featured: true })),
+    })
+    const wrapper = mount(GestaoCuponsView)
+    await flushPromises()
+
+    const rows = wrapper.findAll('tbody tr')
+    await rows[1]!.findAll('button').find((b) => b.text() === 'Destacar')!.trigger('click')
+    await flushPromises()
+
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      path: '/api/v1/coupons/2/',
+      body: { is_featured: true },
+    })
+    expect(wrapper.findAll('tbody tr')[0]!.text()).toContain('Destacar')
+    expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('Em destaque')
+    expect(useFeaturedCoupon().coupon).toEqual({ code: 'PROMO20', discount_percent: 20 })
+  })
+
+  it('remover destaque limpa is_featured e limpa a barra de anúncio', async () => {
+    stubApi({
+      'GET /api/v1/coupons/': () =>
+        json(200, page([coupon({ id: 1, code: 'BEMVINDO10', is_featured: true })])),
+      'PATCH /api/v1/coupons/1/': () =>
+        json(200, coupon({ id: 1, code: 'BEMVINDO10', is_featured: false })),
+    })
+    useFeaturedCoupon().set({ code: 'BEMVINDO10', discount_percent: 10 })
+    const wrapper = mount(GestaoCuponsView)
+    await flushPromises()
+
+    await wrapper.findAll('tbody button').find((b) => b.text() === 'Em destaque')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('tbody tr').text()).toContain('Destacar')
+    expect(useFeaturedCoupon().coupon).toBeNull()
   })
 
   it('a pesquisa vai para o URL (?search=) e é enviada à API', async () => {

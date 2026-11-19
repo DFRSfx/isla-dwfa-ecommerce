@@ -70,10 +70,11 @@ class CouponAdmin(admin.ModelAdmin):
         "code",
         "discount_percent",
         "is_active",
+        "is_featured",
         "valid_from",
         "valid_to",
         "times_used",
         "max_uses",
     )
-    list_filter = ("is_active", "valid_from", "valid_to")
+    list_filter = ("is_active", "is_featured", "valid_from", "valid_to")
     search_fields = ("code",)

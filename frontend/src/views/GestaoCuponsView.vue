@@ -15,8 +15,11 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useFetch } from '@/composables/useFetch'
+import { useFeaturedCoupon } from '@/stores/featuredCoupon'
 import { formatDate } from '@/utils/format'
 import type { Problem } from '@/types'
+
+const featuredCoupon = useFeaturedCoupon()
 
 type Coupon = components['schemas']['Coupon']
 type CouponPage = components['schemas']['PaginatedCouponList']
@@ -71,8 +74,9 @@ function stateOf(c: Coupon): { label: string; tone: 'ok' | 'muted' | 'warn' } {
   return { label: 'Expirado', tone: 'warn' }
 }
 
-/* ---------- Ativar / desativar (ação do recurso) ---------- */
+/* ---------- Ativar / desativar e destaque na barra (ações do recurso) ---------- */
 const togglingId = ref<number | null>(null)
+const featuringId = ref<number | null>(null)
 const rowError = ref<string | null>(null)
 
 async function toggleActive(c: Coupon): Promise<void> {
@@ -86,6 +90,9 @@ async function toggleActive(c: Coupon): Promise<void> {
     })
     if (updated && data.value) {
       data.value.results = data.value.results.map((x) => (x.id === updated.id ? updated : x))
+      if (c.is_featured && !updated.is_featured) {
+        featuredCoupon.set(null)
+      }
     } else {
       rowError.value = (problem as Problem | undefined)?.detail ?? `Não foi possível alterar ${c.code}.`
     }
@@ -93,6 +100,40 @@ async function toggleActive(c: Coupon): Promise<void> {
     rowError.value = 'Sem ligação ao servidor.'
   } finally {
     togglingId.value = null
+  }
+}
+
+async function toggleFeatured(c: Coupon): Promise<void> {
+  if (featuringId.value !== null) return
+  featuringId.value = c.id
+  rowError.value = null
+  const next = !c.is_featured
+  try {
+    const { data: updated, error: problem } = await api.PATCH('/api/v1/coupons/{id}/', {
+      params: { path: { id: c.id } },
+      body: { is_featured: next },
+    })
+    if (updated && data.value) {
+      data.value.results = data.value.results.map((x) => {
+        if (x.id === updated.id) return updated
+        return next ? { ...x, is_featured: false } : x
+      })
+      featuredCoupon.set(
+        updated.is_featured
+          ? { code: updated.code, discount_percent: updated.discount_percent }
+          : null,
+      )
+    } else {
+      const body = problem as Problem | undefined
+      rowError.value =
+        firstMessage(body?.is_featured) ??
+        body?.detail ??
+        `Não foi possível alterar o destaque de ${c.code}.`
+    }
+  } catch {
+    rowError.value = 'Sem ligação ao servidor.'
+  } finally {
+    featuringId.value = null
   }
 }
 
@@ -220,7 +261,18 @@ async function createCoupon(): Promise<void> {
                 <td>{{ formatDate(c.valid_from) }} – {{ formatDate(c.valid_to) }}</td>
                 <td class="num">{{ c.times_used }} / {{ c.max_uses }}</td>
                 <td><span class="pill" :class="`pill--${stateOf(c).tone}`">{{ stateOf(c).label }}</span></td>
-                <td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn--sm"
+                    :class="c.is_featured ? 'btn--primary' : 'btn--secondary'"
+                    :aria-pressed="c.is_featured ? 'true' : 'false'"
+                    :disabled="featuringId === c.id || (!c.is_featured && !c.is_valid)"
+                    :title="c.is_featured ? 'Remover da barra de anúncio' : 'Mostrar na barra de anúncio da loja'"
+                    @click="toggleFeatured(c)"
+                  >
+                    {{ c.is_featured ? 'Em destaque' : 'Destacar' }}
+                  </button>
                   <button
                     type="button"
                     class="btn btn--secondary btn--sm"
@@ -393,6 +445,11 @@ async function createCoupon(): Promise<void> {
 .pill--muted {
   background: var(--c-sunken);
   color: var(--c-muted);
+}
+.row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .btn--sm {
   padding: 4px 10px;

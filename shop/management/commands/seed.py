@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 from django.utils import timezone
@@ -95,8 +95,10 @@ class Command(BaseCommand):
 
         sync_sequences()
 
-        # 0. Gestor (Role: gestores group)
+        # 0. Gestor (Role: gestores group with full shop admin permissions, non-superuser)
         gestores_group, _ = Group.objects.get_or_create(name="gestores")
+        shop_permissions = Permission.objects.filter(content_type__app_label="shop")
+        gestores_group.permissions.set(shop_permissions)
         gestor_user, created = User.objects.get_or_create(
             username="gestor",
             defaults={
@@ -106,6 +108,7 @@ class Command(BaseCommand):
                 "is_staff": True,
             },
         )
+        gestor_user.is_staff = True
         gestor_user.set_password("pass1234")
         gestor_user.save()
         gestor_user.groups.add(gestores_group)
@@ -422,6 +425,10 @@ class Command(BaseCommand):
                 code=c_data["code"],
                 defaults=c_data,
             )
+
+        # Se nenhum cupão estiver em destaque, destaca o BEMVINDO10 por omissão (idempotente)
+        if not Coupon.objects.filter(is_featured=True).exists():
+            Coupon.objects.filter(code="BEMVINDO10", is_active=True).update(is_featured=True)
 
         # Synchronize PostgreSQL auto-increment sequences at the end
         sync_sequences()

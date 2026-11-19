@@ -319,6 +319,86 @@ def test_issued_coupon_code_and_percentage_are_immutable():
 
 
 @pytest.mark.django_db
+def test_featured_coupon_is_single_and_public_endpoint_reflects_it():
+    """Só 1 cupão pode estar em destaque; GET /coupons/featured/ é público (200 ou 204)."""
+    anon = APIClient()
+    gestor = gestor_client()
+    now = timezone.now()
+
+    c1 = CouponFactory(
+        code="PRIMEIRO",
+        discount_percent=10,
+        valid_from=now - timedelta(days=1),
+        valid_to=now + timedelta(days=10),
+        is_active=True,
+    )
+    c2 = CouponFactory(
+        code="SEGUNDO",
+        discount_percent=25,
+        valid_from=now - timedelta(days=1),
+        valid_to=now + timedelta(days=10),
+        is_active=True,
+    )
+
+    # Sem destaque → 204
+    assert anon.get("/api/v1/coupons/featured/").status_code == 204
+
+    # Destacar c1 → anónimo vê PRIMEIRO
+    resp1 = gestor.patch(f"/api/v1/coupons/{c1.pk}/", {"is_featured": True}, format="json")
+    assert resp1.status_code == 200
+    assert resp1.json()["is_featured"] is True
+
+    pub1 = anon.get("/api/v1/coupons/featured/")
+    assert pub1.status_code == 200
+    assert pub1.json() == {"code": "PRIMEIRO", "discount_percent": 10}
+
+    # Destacar c2 → remove destaque de c1 atomicamente (só 1 destacado)
+    resp2 = gestor.patch(f"/api/v1/coupons/{c2.pk}/", {"is_featured": True}, format="json")
+    assert resp2.status_code == 200
+    c1.refresh_from_db()
+    c2.refresh_from_db()
+    assert c1.is_featured is False
+    assert c2.is_featured is True
+
+    pub2 = anon.get("/api/v1/coupons/featured/")
+    assert pub2.status_code == 200
+    assert pub2.json() == {"code": "SEGUNDO", "discount_percent": 25}
+
+    # Desativar c2 limpa is_featured automaticamente e o endpoint volta a 204
+    resp_off = gestor.patch(f"/api/v1/coupons/{c2.pk}/", {"is_active": False}, format="json")
+    assert resp_off.status_code == 200
+    assert resp_off.json()["is_featured"] is False
+    assert anon.get("/api/v1/coupons/featured/").status_code == 204
+
+
+@pytest.mark.django_db
+def test_cannot_feature_inactive_or_expired_coupon():
+    """Tentar destacar um cupão inativo ou expirado devolve 400 RFC 9457 em is_featured."""
+    gestor = gestor_client()
+    now = timezone.now()
+
+    inactive = CouponFactory(
+        code="OFF10",
+        is_active=False,
+        valid_from=now - timedelta(days=1),
+        valid_to=now + timedelta(days=10),
+    )
+    expired = CouponFactory(
+        code="OLD10",
+        is_active=True,
+        valid_from=now - timedelta(days=10),
+        valid_to=now - timedelta(days=1),
+    )
+
+    r_inactive = gestor.patch(
+        f"/api/v1/coupons/{inactive.pk}/", {"is_featured": True}, format="json"
+    )
+    r_expired = gestor.patch(f"/api/v1/coupons/{expired.pk}/", {"is_featured": True}, format="json")
+    assert r_inactive.status_code == 400 and "is_featured" in r_inactive.data
+    assert r_expired.status_code == 400 and "is_featured" in r_expired.data
+
+
+@pytest.mark.django_db
 def test_gestor_can_still_deactivate_or_extend_an_issued_coupon():
     coupon = CouponFactory(code="FIXO10", discount_percent=10, is_active=True)
     api = gestor_client()
