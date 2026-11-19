@@ -30,7 +30,7 @@ def media_root(settings, tmp_path):
 def make_upload(fmt="JPEG", size=(2000, 1000), mode="RGB", color=(200, 30, 30), name=None):
     buffer = BytesIO()
     Image.new(mode, size, color).save(buffer, format=fmt)
-    extension = {"JPEG": "jpg", "PNG": "png", "GIF": "gif"}[fmt]
+    extension = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp", "GIF": "gif"}[fmt]
     return SimpleUploadedFile(
         name or f"photo.{extension}", buffer.getvalue(), content_type=f"image/{extension}"
     )
@@ -90,6 +90,23 @@ def test_png_transparency_is_kept_in_webp(media_root):
         assert detail.getpixel((10, 10))[3] == 0
 
 
+def test_webp_upload_is_accepted_and_generates_derivatives(media_root):
+    product = ProductFactory()
+    file = make_upload("WEBP", size=(1600, 800), mode="RGB")
+
+    response = upload(gestor_client(), product, file)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["image_url"].endswith(".webp")
+    with open_media(media_root, body["image_webp_url"]) as detail:
+        assert detail.format == "WEBP"
+        assert detail.size == (1200, 600)
+    with open_media(media_root, body["image_thumb_url"]) as thumb:
+        assert thumb.format == "WEBP"
+        assert thumb.size == (400, 200)
+
+
 def test_non_image_file_is_rejected_with_problem_details():
     product = ProductFactory()
     fake = SimpleUploadedFile("photo.jpg", b"not really a jpeg", content_type="image/jpeg")
@@ -111,7 +128,7 @@ def test_disallowed_format_and_oversized_file_are_rejected(monkeypatch):
 
     gif = upload(api, product, make_upload("GIF", size=(50, 50), mode="P", color=1))
     assert gif.status_code == 400
-    assert "JPEG and PNG" in gif.json()["invalid_params"][0]["reason"]
+    assert "JPEG, PNG, and WebP" in gif.json()["invalid_params"][0]["reason"]
 
     monkeypatch.setattr(media, "MAX_UPLOAD_BYTES", 100)
     big = upload(api, product, make_upload("PNG", size=(300, 300), mode="RGB"))
