@@ -21,7 +21,7 @@ from rest_framework.exceptions import ValidationError
 
 from .models import Product
 
-ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png"}
+ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 # Limite de píxeis antes de descodificar: trava "decompression bombs" (≈ 40 MP)
 # Pixel cap checked before decoding: stops decompression bombs (≈ 40 MP)
@@ -47,11 +47,11 @@ def validate_upload(upload: UploadedFile) -> str:
             width, height = probe.size
             probe.verify()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-        raise _invalid("Upload a valid JPEG or PNG image.") from None
+        raise _invalid("Upload a valid JPEG, PNG, or WebP image.") from None
     finally:
         upload.seek(0)
     if fmt not in ALLOWED_FORMATS:
-        raise _invalid("Only JPEG and PNG images are accepted.")
+        raise _invalid("Only JPEG, PNG, and WebP images are accepted.")
     if width * height > MAX_PIXELS:
         raise _invalid(f"Image is too large ({width}x{height}); max {MAX_PIXELS:,} pixels.")
     return ALLOWED_FORMATS[fmt]
