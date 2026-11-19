@@ -126,4 +126,18 @@ describe('router guard (sessão ao recarregar a página)', () => {
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.next).toBe('/gestao/cupoes')
   })
+
+  it('/conta/avaliacoes sem sessão redireciona para o login com ?next=/conta/avaliacoes', async () => {
+    await router.push('/conta/avaliacoes')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.next).toBe('/conta/avaliacoes')
+  })
+
+  it('/conta/avaliacoes com sessão de cliente entra na rota', async () => {
+    localStorage.setItem('refresh', 'r1')
+    setActivePinia(createPinia())
+
+    await router.push('/conta/avaliacoes')
+    expect(router.currentRoute.value.name).toBe('minhas-avaliacoes')
+  })
 })
