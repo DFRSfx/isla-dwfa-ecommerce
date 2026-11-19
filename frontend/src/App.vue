@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
 import { useAuth } from '@/stores/auth'
-import { initSmoothScroll } from '@/utils/motion'
 import SiteHeader from '@/components/SiteHeader.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import CartDrawer from '@/components/CartDrawer.vue'
@@ -14,13 +13,6 @@ const authReady = ref(false)
 const sizeGuideOpen = ref(false)
 
 onMounted(async () => {
-  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-    try {
-      initSmoothScroll()
-    } catch {
-      // Fallback in headless / unit tests
-    }
-  }
   try {
     await auth.init()
   } finally {

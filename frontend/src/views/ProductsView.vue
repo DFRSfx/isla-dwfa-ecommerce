@@ -5,7 +5,6 @@ import { get } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
 import { useDebounce } from '@/composables/useDebounce'
 import { useBagActions } from '@/composables/useBagActions'
-import { scrollToTarget } from '@/utils/motion'
 import type { Size } from '@/utils/product'
 import type { Product, ProductPage } from '@/types'
 import ValueProps from '@/components/ValueProps.vue'
@@ -99,7 +98,13 @@ function clearFilters(): void {
 
 function goTo(p: number): void {
   setQuery({ page: p > 1 ? String(p) : undefined }, false)
-  if (toolbar.value) scrollToTarget(toolbar.value, -80)
+  // Volta ao topo da lista (a 80 px, por baixo do cabeçalho fixo), sem animar se o
+  // utilizador pediu menos movimento.
+  if (toolbar.value) {
+    const top = toolbar.value.getBoundingClientRect().top + window.scrollY - 80
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
+  }
 }
 </script>
 

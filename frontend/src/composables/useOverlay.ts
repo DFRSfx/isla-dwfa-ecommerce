@@ -1,5 +1,4 @@
 import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue'
-import { getLenis } from '@/utils/motion'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -15,7 +14,6 @@ function lockScroll(): void {
   savedPaddingRight = root.style.paddingRight
   root.style.overflow = 'hidden'
   if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`
-  getLenis()?.stop()
 }
 
 function unlockScroll(): void {
@@ -25,7 +23,6 @@ function unlockScroll(): void {
   const root = document.documentElement
   root.style.overflow = ''
   root.style.paddingRight = savedPaddingRight
-  getLenis()?.start()
 }
 
 /**
@@ -43,7 +40,7 @@ export interface OverlayOptions {
 
 /**
  * Shared modal behaviour: Esc to close, Tab trapped inside the container,
- * focus restored to the opener on close, page scroll locked (Lenis aware, ref-counted).
+ * focus restored to the opener on close, page scroll locked (ref-counted).
  * Overlays stack: only the top-most one handles keys.
  */
 export function useOverlay(isOpen: Ref<boolean>, options: OverlayOptions): void {

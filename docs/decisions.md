@@ -159,3 +159,7 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **O que a SPA usava e não estava no OpenAPI foi declarado na API, não na SPA** — a resposta de `POST /coupons/validate/` (`CouponValidateResponseSerializer`) e o envelope RFC 9457 (`APPEND_COMPONENTS` → `Problem`).
 - **`Product.attributes` (JSONField, migração `0008`)** — a SPA tinha `Product & { attributes? }` escrito à mão e mostrava um `<dl>` que, na API real, nunca vinha: o modelo não tinha o campo. Agora é um `DictField` de texto (objeto simples; listas e objetos aninhados → 400) e o seed preenche-o.
 - **CI: `npm run openapi:generate` + `git diff --exit-code src/api/schema.d.ts`** — com o diff do `schema.yaml` no job do backend, a cadeia serializer → `schema.yaml` → `schema.d.ts` → `type-check` fica verificada em cada push.
+
+### M2 — Menos código para defender
+
+- **Sem GSAP nem Lenis; scroll e transições nativos** — o scroll suave (Lenis) e o GSAP só serviam a aparência, que o M2 não avalia, e obrigavam o `scrollBehavior` do router e o bloqueio de scroll dos modais a conhecer o Lenis. Saíram também o `ClothingRailHero.vue` (849 linhas que nenhuma página usava) e duas páginas HTML soltas na raiz. As transições de página e do saco continuam em CSS. O JS do build passou de 373 kB para 240 kB. Alternativa rejeitada: manter, e ter de explicar e alterar código de animação na defesa sem ganho na avaliação.
