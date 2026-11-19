@@ -150,7 +150,7 @@ function onKeydown(e: KeyboardEvent): void {
               </button>
             </form>
 
-            <div id="search-results" class="search__body" aria-live="polite" data-lenis-prevent>
+            <div id="search-results" class="search__body" aria-live="polite">
               <!-- Before typing: category shortcuts -->
               <div v-if="term.length < 2" class="search__suggest">
                 <p class="kicker search__label">Explorar</p>

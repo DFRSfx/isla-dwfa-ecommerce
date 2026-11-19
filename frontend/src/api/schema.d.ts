@@ -2400,6 +2400,7 @@ export interface operations {
             query?: {
                 customer?: number;
                 min_rating?: number;
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

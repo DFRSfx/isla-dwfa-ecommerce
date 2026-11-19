@@ -105,7 +105,7 @@ function explore(): void {
               </div>
             </div>
 
-            <div class="drawer__body" data-lenis-prevent>
+            <div class="drawer__body">
               <TransitionGroup tag="ul" name="line" class="lines">
                 <li
                   v-for="(item, index) in cart.items"

@@ -154,6 +154,19 @@ async function logout(): Promise<void> {
               </svg>
               As minhas encomendas
             </RouterLink>
+            <RouterLink
+              v-if="!auth.isGestor"
+              :to="{ name: 'minhas-avaliacoes' }"
+              class="menu__item"
+              role="menuitem"
+              tabindex="-1"
+              @click="hide(false)"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 2l1.8 3.6L14 6.4l-3 2.9.7 4.1L8 11.4l-3.7 1.9.7-4.1-3-2.9 4.2-.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+              </svg>
+              As minhas avaliações
+            </RouterLink>
             <!-- Só gestores. A interface esconde; a API continua a recusar (403). -->
             <RouterLink
               v-if="auth.isGestor"
