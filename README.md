@@ -9,10 +9,10 @@ Docente: David Vaz ([@davidmgvaz](https://github.com/davidmgvaz))
 
 ## 👥 Grupo de Trabalho
 
-| Nome | Número de Aluno | Utilizador GitHub | Recurso Atribuído (Ponto 9) | Ecrã na SPA (M2) |
-|---|:---:|:---:|:---:|:---:|
-| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações de Produtos) | `/conta/avaliacoes` — "As minhas avaliações" (produtos por avaliar + gestão de avaliações) |
-| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões de Desconto) | `/gestao/cupoes` — Gestão de cupões (gestores) |
+| Nome | Número de Aluno | Utilizador GitHub | Recurso Atribuído (Ponto 9) |
+|---|:---:|:---:|:---:|
+| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações de Produtos) |
+| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões de Desconto) |
 
 ---
 
@@ -164,7 +164,6 @@ Em cumprimento das diretrizes de integridade académica e boas práticas da unid
   - Elaboração da documentação técnica e arquitetural em `docs/m1.md` e `docs/decisions.md`.
   - Ficha 05 (Claude Code): Celery com Redis — `config/celery.py`, `config/settings/{base,test}.py`, `compose.yaml`, `shop/tasks.py` (recibo idempotente com `select_for_update` e retries; relatório com `PROGRESS`), `shop/services.py` (`transaction.on_commit` no `pay_order`), `shop/reports.py` + `shop/views.py` (`POST /reports/orders/` → 202, `GET /tasks/<id>/` só para o dono), migração `0007`, os testes em `shop/tests/test_async.py` e as decisões em `docs/decisions.md`. Verificado com `pytest`, `ruff`, `makemigrations --check`, `check --deploy` e um teste ponta a ponta com Redis e worker reais (email na consola do worker, `already-sent` na segunda entrega, `PROGRESS` → `SUCCESS`, 404 para outro utilizador).
   - Ficha 04 (Claude Code): auditoria do repositório contra o enunciado e correções com testes — `core/exceptions.py` (`invalid_params` aninhados), `shop/management/commands/seed.py` (idempotência, sem lookup por id), `conftest.py`, e no frontend `NewOrderView.vue` (erro de stock por linha), `stores/auth.ts` + `router/index.ts` (sessão expirada → `/login`), `api/client.ts` (retry do `openapi-fetch`), `LoginView.vue`, mais os testes em `frontend/src/tests/` e `docs/ficha-04.md`. O código gerado foi revisto pelo autor antes de cada commit.
-  - M2 — Ecrã do Dinis (Antigravity AI / Gemini): implementação de ponta a ponta do recurso `Review` na SPA (`/conta/avaliacoes`). Decisões tomadas pelo autor: criação do filtro de backend `?mine=true` em `ReviewFilter` que filtra por `customer__user=request.user` em vez de expor o id interno de `Customer`; contrato OpenAPI gerado e tipos TypeScript sem escrita manual; visualização e imutabilidade de `product` em modo de edição (PATCH); cálculo reativo de produtos por avaliar a partir de encomendas pagas/enviadas; quatro estados por secção (`loading`, `error`, `empty`, `data`) com botão de retry; projeção de erros 400 por campo com acessibilidade (`aria-invalid`, `aria-describedby`); cobertura de testes com 6 testes Vitest em `MinhasAvaliacoesView.spec.ts` e 2 testes de guard em `routerGuard.spec.ts`. Validação: 100% dos testes unitários e de integração verdes (pytest e Vitest), verificação com linters (`ruff`, `oxlint`, `eslint`) e type-checking estrito (`vue-tsc`).
 - **Como o código foi validado:**
   - Todo o código gerado foi inspecionado, revisto e testado manualmente pelos membros do grupo.
   - Cada correção da Ficha 04 começou por um teste que falhava e só foi aceite com toda a bateria verde: `uv run pytest` (108 passed), `ruff check` / `ruff format --check`, `makemigrations --check`, e no frontend `type-check`, `lint`, `test:unit` (103 testes) e `build`.

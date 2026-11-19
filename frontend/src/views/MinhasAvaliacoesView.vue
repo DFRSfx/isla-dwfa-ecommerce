@@ -10,11 +10,11 @@
  * - O produto é imutável após criação: aparece em modo só de leitura no formulário de edição.
  * Tudo pelo cliente tipado (api), com tipos gerados do OpenAPI.
  */
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useFetch } from '@/composables/useFetch'
-import type { Problem } from '@/types'
+import type { PatchedReviewRequest, Problem, ReviewRequest } from '@/types'
 
 type Review = components['schemas']['Review']
 type ReviewPage = components['schemas']['PaginatedReviewList']
@@ -76,7 +76,7 @@ const emptyCreate = (productId: number) => ({
 const createForms = reactive<Record<number, ReturnType<typeof emptyCreate>>>({})
 const createErrors = reactive<Record<number, Partial<Record<CreateFields | 'non_field_errors', string>>>>({})
 const creating = ref<number | null>(null)
-const createNotice = reactive<Record<number, string>>({})
+const createNotice = ref<string | null>(null)
 
 function formFor(productId: number) {
   if (!(productId in createForms)) {
@@ -94,20 +94,21 @@ async function submitReview(productId: number): Promise<void> {
   if (creating.value !== null) return
   creating.value = productId
   createErrors[productId] = {}
-  createNotice[productId] = ''
+  createNotice.value = null
 
   const form = formFor(productId)
+  const payload: ReviewRequest = {
+    product: productId,
+    rating: Number(form.rating),
+    title: form.title || undefined,
+    comment: form.comment || undefined,
+  }
   try {
     const { data: created, error: problem, response } = await api.POST('/api/v1/reviews/', {
-      body: {
-        product: productId,
-        rating: Number(form.rating),
-        title: form.title || undefined,
-        comment: form.comment || undefined,
-      },
+      body: payload,
     })
     if (created) {
-      createNotice[productId] = 'Avaliação submetida com sucesso!'
+      createNotice.value = 'Avaliação submetida com sucesso!'
       delete createForms[productId]
       await Promise.all([reloadReviews(), reloadOrders()])
       return
@@ -151,6 +152,7 @@ function startEdit(review: Review): void {
   editForm.comment = review.comment ?? ''
   Object.keys(editErrors).forEach((k) => delete (editErrors as Record<string, unknown>)[k])
   editNotice.value = null
+  deleteError.value = null
 }
 
 function cancelEdit(): void {
@@ -162,15 +164,17 @@ async function saveEdit(id: number): Promise<void> {
   saving.value = true
   Object.keys(editErrors).forEach((k) => delete (editErrors as Record<string, unknown>)[k])
   editNotice.value = null
+  deleteError.value = null
 
+  const payload: PatchedReviewRequest = {
+    rating: Number(editForm.rating),
+    title: editForm.title,
+    comment: editForm.comment,
+  }
   try {
     const { data: updated, error: problem, response } = await api.PATCH('/api/v1/reviews/{id}/', {
       params: { path: { id } },
-      body: {
-        rating: Number(editForm.rating),
-        title: editForm.title || undefined,
-        comment: editForm.comment || undefined,
-      },
+      body: payload,
     })
     if (updated) {
       editNotice.value = 'Avaliação atualizada.'
@@ -202,8 +206,23 @@ async function saveEdit(id: number): Promise<void> {
 /* ---------- Apagar avaliação ---------- */
 const confirmDeleteId = ref<number | null>(null)
 const deleting = ref<number | null>(null)
+const deleteError = ref<string | null>(null)
+
+function onDialogKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') cancelDelete()
+}
+
+watch(confirmDeleteId, (id) => {
+  if (id !== null) document.addEventListener('keydown', onDialogKeydown)
+  else document.removeEventListener('keydown', onDialogKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onDialogKeydown)
+})
 
 function askDelete(id: number): void {
+  deleteError.value = null
   confirmDeleteId.value = id
 }
 
@@ -216,12 +235,21 @@ async function confirmDelete(): Promise<void> {
   if (id === null) return
   deleting.value = id
   confirmDeleteId.value = null
+  deleteError.value = null
+  editNotice.value = null
   try {
-    await api.DELETE('/api/v1/reviews/{id}/', { params: { path: { id } } })
+    const { error: problem, response } = await api.DELETE('/api/v1/reviews/{id}/', {
+      params: { path: { id } },
+    })
+    if (!response.ok || problem) {
+      deleteError.value =
+        (problem as unknown as Problem | null)?.detail ?? `Erro ${response.status} ao apagar a avaliação.`
+      return
+    }
+    editNotice.value = 'Avaliação apagada.'
     await reloadReviews()
   } catch {
-    // Recarregar mesmo se falhou — evitar estado inconsistente
-    await reloadReviews()
+    deleteError.value = 'Sem ligação ao servidor.'
   } finally {
     deleting.value = null
   }
@@ -246,8 +274,12 @@ function starLabel(n: number): string {
       <section aria-labelledby="por-avaliar-title">
         <h2 id="por-avaliar-title" class="section__title">Por avaliar</h2>
 
+        <p v-if="createNotice" class="notice section-feedback" role="status">
+          {{ createNotice }}
+        </p>
+
         <div
-          v-if="ordersStatus === 'loading' || reviewsStatus === 'loading'"
+          v-if="(ordersStatus === 'loading' && !ordersData) || (reviewsStatus === 'loading' && !reviewsData)"
           class="state-block"
           aria-busy="true"
         >
@@ -285,8 +317,14 @@ function starLabel(n: number): string {
             >
               <!-- Rating -->
               <div class="field">
-                <label :for="`rating-${item.productId}`">Classificação</label>
-                <div class="stars-input">
+                <span :id="`rating-label-${item.productId}`" class="field__label">Classificação</span>
+                <div
+                  class="stars-input"
+                  role="radiogroup"
+                  :aria-labelledby="`rating-label-${item.productId}`"
+                  :aria-invalid="createErrors[item.productId]?.rating ? 'true' : 'false'"
+                  :aria-describedby="createErrors[item.productId]?.rating ? `rating-err-${item.productId}` : undefined"
+                >
                   <label
                     v-for="n in [1, 2, 3, 4, 5]"
                     :key="n"
@@ -305,17 +343,6 @@ function starLabel(n: number): string {
                     <span :class="['star', Number(formFor(item.productId).rating) >= n ? 'star--on' : '']" aria-hidden="true">★</span>
                   </label>
                 </div>
-                <input
-                  :id="`rating-${item.productId}`"
-                  v-model="formFor(item.productId).rating"
-                  class="sr-only"
-                  type="number"
-                  :aria-invalid="createErrors[item.productId]?.rating ? 'true' : 'false'"
-                  :aria-describedby="createErrors[item.productId]?.rating ? `rating-err-${item.productId}` : undefined"
-                  tabindex="-1"
-                  min="1"
-                  max="5"
-                />
                 <span
                   v-if="createErrors[item.productId]?.rating"
                   :id="`rating-err-${item.productId}`"
@@ -368,11 +395,6 @@ function starLabel(n: number): string {
                 {{ createErrors[item.productId]?.non_field_errors }}
               </p>
 
-              <!-- Sucesso -->
-              <p v-if="createNotice[item.productId]" class="notice" role="status">
-                {{ createNotice[item.productId] }}
-              </p>
-
               <button
                 type="submit"
                 class="btn btn--primary"
@@ -388,6 +410,13 @@ function starLabel(n: number): string {
       <!-- ---------- Avaliações feitas ---------- -->
       <section aria-labelledby="minhas-avaliacoes-title">
         <h2 id="minhas-avaliacoes-title" class="section__title">As minhas avaliações</h2>
+
+        <p v-if="editNotice" class="notice section-feedback" role="status">
+          {{ editNotice }}
+        </p>
+        <p v-if="deleteError" class="field__error section-feedback" role="alert">
+          {{ deleteError }}
+        </p>
 
         <div
           v-if="reviewsStatus === 'loading' && !reviewsData"
@@ -455,8 +484,14 @@ function starLabel(n: number): string {
 
                 <!-- Rating -->
                 <div class="field">
-                  <label for="edit-rating">Classificação</label>
-                  <div class="stars-input">
+                  <span id="edit-rating-label" class="field__label">Classificação</span>
+                  <div
+                    class="stars-input"
+                    role="radiogroup"
+                    aria-labelledby="edit-rating-label"
+                    :aria-invalid="editErrors.rating ? 'true' : 'false'"
+                    :aria-describedby="editErrors.rating ? 'edit-rating-err' : undefined"
+                  >
                     <label
                       v-for="n in [1, 2, 3, 4, 5]"
                       :key="n"
@@ -475,17 +510,6 @@ function starLabel(n: number): string {
                       <span :class="['star', Number(editForm.rating) >= n ? 'star--on' : '']" aria-hidden="true">★</span>
                     </label>
                   </div>
-                  <input
-                    id="edit-rating"
-                    v-model="editForm.rating"
-                    class="sr-only"
-                    type="number"
-                    :aria-invalid="editErrors.rating ? 'true' : 'false'"
-                    :aria-describedby="editErrors.rating ? 'edit-rating-err' : undefined"
-                    tabindex="-1"
-                    min="1"
-                    max="5"
-                  />
                   <span v-if="editErrors.rating" id="edit-rating-err" class="field__error">
                     {{ editErrors.rating }}
                   </span>
@@ -516,7 +540,6 @@ function starLabel(n: number): string {
                 <p v-if="editErrors.non_field_errors" class="field__error" role="alert">
                   {{ editErrors.non_field_errors }}
                 </p>
-                <p v-if="editNotice" class="notice" role="status">{{ editNotice }}</p>
 
                 <div class="form__actions">
                   <button type="submit" class="btn btn--primary" :disabled="saving">
@@ -535,7 +558,14 @@ function starLabel(n: number): string {
 
     <!-- ---------- Diálogo de confirmação de apagar ---------- -->
     <Teleport to="body">
-      <div v-if="confirmDeleteId !== null" class="overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div
+        v-if="confirmDeleteId !== null"
+        class="overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        @click.self="cancelDelete"
+      >
         <div class="confirm-dialog">
           <h2 id="confirm-title">Apagar avaliação?</h2>
           <p>Esta ação não pode ser desfeita.</p>
@@ -606,9 +636,13 @@ function starLabel(n: number): string {
   display: grid;
   gap: 6px;
 }
-.field label {
+.field label,
+.field__label {
   font-weight: 600;
   font-size: 14px;
+}
+.section-feedback {
+  margin-bottom: 16px;
 }
 .textarea {
   resize: vertical;
