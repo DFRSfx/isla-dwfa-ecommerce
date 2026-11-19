@@ -66,6 +66,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/conta/avaliacoes',
+      name: 'minhas-avaliacoes',
+      component: () => import('@/views/MinhasAvaliacoesView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       // Só gestores: o guard esconde o ecrã, a API recusa na mesma (403) a quem não é.
       path: '/gestao/cupoes',
       name: 'gestao-cupoes',

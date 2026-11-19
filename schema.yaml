@@ -1564,6 +1564,10 @@ paths:
         name: min_rating
         schema:
           type: integer
+      - in: query
+        name: mine
+        schema:
+          type: boolean
       - name: ordering
         required: false
         in: query
