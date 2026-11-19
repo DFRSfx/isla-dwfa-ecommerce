@@ -182,3 +182,53 @@ def test_review_authorization_update_and_delete():
     resp_gestor_delete = g_client.delete(f"/api/v1/reviews/{review.id}/")
     assert resp_gestor_delete.status_code == 204
     assert not Review.objects.filter(id=review.id).exists()
+
+
+@pytest.mark.django_db
+def test_mine_filter_returns_only_own_reviews():
+    """
+    Test 5 (?mine=true — filtro do ecrã "As minhas avaliações"):
+    ?mine=true devolve só as avaliações do utilizador autenticado.
+    Avaliações de outros clientes não aparecem na lista.
+    """
+    customer_a = CustomerFactory.create()
+    customer_b = CustomerFactory.create()
+    product = ProductFactory.create()
+
+    review_a = ReviewFactory.create(customer=customer_a, product=product, rating=4)
+    ReviewFactory.create(customer=customer_b, product=ProductFactory.create(), rating=5)
+
+    client = client_for(customer_a.user)
+    response = client.get("/api/v1/reviews/?mine=true")
+    assert response.status_code == 200
+    body = response.json()
+    ids = [r["id"] for r in body["results"]]
+    assert review_a.id in ids
+    assert all(r["customer"] == customer_a.id for r in body["results"])
+
+
+@pytest.mark.django_db
+def test_mine_filter_anonymous_returns_empty():
+    """
+    Test 6 (?mine=true anónimo):
+    Um utilizador anónimo com ?mine=true recebe lista vazia (não 401).
+    O endpoint de reviews é público (AllowAny); o filtro simplesmente devolve vazio.
+    """
+    ReviewFactory.create_batch(3)
+    client = APIClient()  # anónimo
+    response = client.get("/api/v1/reviews/?mine=true")
+    assert response.status_code == 200
+    assert response.json()["count"] == 0
+
+
+@pytest.mark.django_db
+def test_without_mine_filter_list_is_public():
+    """
+    Test 7 (sem ?mine, lista pública):
+    Sem o parâmetro mine, a lista continua pública e devolve todas as avaliações.
+    """
+    ReviewFactory.create_batch(4)
+    client = APIClient()  # anónimo
+    response = client.get("/api/v1/reviews/")
+    assert response.status_code == 200
+    assert response.json()["count"] == 4

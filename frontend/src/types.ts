@@ -23,6 +23,10 @@ export type Me = Schemas['Me']
 export type Coupon = Schemas['Coupon']
 export type CouponValidation = Schemas['CouponValidateResponse']
 
+/** Tipos de pedido para o recurso Review (gerados com COMPONENT_SPLIT_REQUEST). */
+export type ReviewRequest = Schemas['ReviewRequest']
+export type PatchedReviewRequest = Schemas['PatchedReviewRequest']
+
 /** Resposta de POST /auth/token/ (login). */
 export type TokenPair = Schemas['TokenObtainPair']
 /** Resposta de POST /auth/token/refresh/ (com rotação, traz um refresh novo). */

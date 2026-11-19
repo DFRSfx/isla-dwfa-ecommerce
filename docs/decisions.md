@@ -149,6 +149,10 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **O estado de um cupão inválido diz porquê (Agendado / Esgotado / Expirado)** — a validade é decidida pelo servidor (`is_valid`); a SPA só usa as datas e utilizações da mesma resposta para explicar.
 - **Unicidade do código sem distinguir maiúsculas (correção ao M1)** — o código é guardado em maiúsculas depois do `UniqueValidator` do modelo; `"promo20"` passava a validação e a BD respondia 500 contra `PROMO20`.
 
+### M2 — Ecrã "As minhas avaliações" (pontos 2, 6 e 9 · recurso Review)
+
+- **Filtro `?mine=true` em `ReviewFilter` em vez de `?customer=<id>`** — a SPA só conhece o `id` do `User` (vindo do `/api/v1/me/`), não o `id` interno do `Customer`. O parâmetro `mine` resolve a ligação `user→customer` no servidor sem expor IDs internos do modelo `Customer` nem obrigar a SPA a fazer dois pedidos (me + customer lookup). Alternativa rejeitada: `?customer=<id>`, que exigiria à SPA conhecer o id do `Customer` ou fazer uma query extra, e poderia permitir enumeração de reviews de outros clientes se o filtro não verificasse a autenticação.
+
 ### M2 — Só tipos gerados do OpenAPI (ponto 2)
 
 - **`src/types.ts` só tem aliases de `components['schemas']`** — `OrderStatus` (`OrderStatusEnum`), `TokenPair` (`TokenObtainPair`), `TokenRefreshResponse`, `Problem`, `CouponValidation` e um `*Page` por recurso (`PaginatedProductList`…) em vez do `Paginated<T>` genérico. O `OrderTrackingStep` é da interface e passou para `utils/orderTracking.ts`. Alternativa rejeitada: tipos à mão "iguais" aos do schema, que deixam de ser iguais sem ninguém reparar.
