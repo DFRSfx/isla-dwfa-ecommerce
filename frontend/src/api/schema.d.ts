@@ -680,13 +680,11 @@ export interface components {
         Coupon: {
             readonly id: number;
             code: string;
-            /** Format: int64 */
             discount_percent: number;
             /** Format: date-time */
             valid_from: string;
             /** Format: date-time */
             valid_to: string;
-            /** Format: int64 */
             max_uses?: number;
             readonly times_used: number;
             is_active?: boolean;
@@ -697,13 +695,11 @@ export interface components {
         };
         CouponRequest: {
             code: string;
-            /** Format: int64 */
             discount_percent: number;
             /** Format: date-time */
             valid_from: string;
             /** Format: date-time */
             valid_to: string;
-            /** Format: int64 */
             max_uses?: number;
             is_active?: boolean;
             is_featured?: boolean;
@@ -780,7 +776,6 @@ export interface components {
             order: number;
             product: number;
             readonly product_name: string;
-            /** Format: int64 */
             quantity?: number;
             /** Format: decimal */
             readonly unit_price: string;
@@ -789,20 +784,17 @@ export interface components {
             readonly id: number;
             product: number;
             readonly product_name: string;
-            /** Format: int64 */
             quantity?: number;
             /** Format: decimal */
             readonly unit_price: string;
         };
         OrderItemNestedRequest: {
             product: number;
-            /** Format: int64 */
             quantity?: number;
         };
         OrderItemRequest: {
             order: number;
             product: number;
-            /** Format: int64 */
             quantity?: number;
         };
         OrderRequest: {
@@ -955,13 +947,11 @@ export interface components {
         };
         PatchedCouponRequest: {
             code?: string;
-            /** Format: int64 */
             discount_percent?: number;
             /** Format: date-time */
             valid_from?: string;
             /** Format: date-time */
             valid_to?: string;
-            /** Format: int64 */
             max_uses?: number;
             is_active?: boolean;
             is_featured?: boolean;
@@ -974,7 +964,6 @@ export interface components {
         PatchedOrderItemRequest: {
             order?: number;
             product?: number;
-            /** Format: int64 */
             quantity?: number;
         };
         PatchedOrderRequest: {
@@ -1002,13 +991,11 @@ export interface components {
             };
             /** Format: decimal */
             price?: string;
-            /** Format: int64 */
             stock?: number;
             is_active?: boolean;
         };
         PatchedReviewRequest: {
             product?: number;
-            /** Format: int64 */
             rating?: number;
             title?: string;
             comment?: string;
@@ -1069,7 +1056,6 @@ export interface components {
             };
             /** Format: decimal */
             price: string;
-            /** Format: int64 */
             stock?: number;
             is_active?: boolean;
             /** Format: uri */
@@ -1099,7 +1085,6 @@ export interface components {
             };
             /** Format: decimal */
             price: string;
-            /** Format: int64 */
             stock?: number;
             is_active?: boolean;
         };
@@ -1109,7 +1094,6 @@ export interface components {
             readonly product_name: string;
             readonly customer: number;
             readonly customer_username: string;
-            /** Format: int64 */
             rating?: number;
             title?: string;
             comment?: string;
@@ -1120,7 +1104,6 @@ export interface components {
         };
         ReviewRequest: {
             product: number;
-            /** Format: int64 */
             rating?: number;
             title?: string;
             comment?: string;
