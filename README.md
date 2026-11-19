@@ -1,4 +1,4 @@
-# ISLA DWFA E-Commerce API (Milestone 1)
+# ISLA DWFA E-Commerce — API REST + SPA Vue
 
 [![CI](https://github.com/DFRSfx/isla-dwfa-ecommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/DFRSfx/isla-dwfa-ecommerce/actions/workflows/ci.yml)
 
@@ -9,10 +9,12 @@ Docente: David Vaz ([@davidmgvaz](https://github.com/davidmgvaz))
 
 ## 👥 Grupo de Trabalho
 
-| Nome | Número de Aluno | Utilizador GitHub | Recurso Atribuído (Ponto 9) |
-|---|:---:|:---:|:---:|
-| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações de Produtos) |
-| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões de Desconto) |
+| Membro | Nº | GitHub | Recurso (M1) | Ecrã na SPA (M2 · ponto 9) |
+|---|:---:|:---:|:---:|---|
+| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações) | `/conta/avaliacoes` — "As minhas avaliações" (cliente): produtos por avaliar, criar, editar e apagar |
+| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões) | `/gestao/cupoes` — gestão de cupões (só gestor): lista, criar, ativar/desativar |
+
+Relatório do M2 (o que ficou de fora, correções ao M1, contribuições): [`docs/m2.md`](docs/m2.md).
 
 ---
 
@@ -121,7 +123,7 @@ Após executar `uv run python manage.py seed`, ficam disponíveis as seguintes c
 
 | Papel | Username | E-mail | Password | Descrição |
 |---|---|---|:---:|---|
-| **Gestor da Loja** | `gestor` | `gestor@example.com` | `pass1234` | Membro do grupo `gestores`. Acesso total à API e catálogo. |
+| **Gestor da Loja** | `gestor` | `gestor@example.com` | `pass1234` | Membro do grupo `gestores`. Na SPA: menu da conta → **Gestão de cupões** (`/gestao/cupoes`). |
 | **Cliente Ana (SPA Ficha 04)** | `ana` | `ana@example.com` | `pass1234` | Cliente com 10 encomendas para teste imediato de `/orders`. |
 | **Cliente Bruno (Ficha 05)** | `bruno` | `bruno@example.com` | `pass1234` | Segundo cliente das verificações: 1 encomenda pendente e 1 paga; a tarefa da `ana` dá-lhe 404. |
 | **Cliente 1** | `cliente1` | `cliente1@example.com` | `pass1234` | Cliente com histórico de encomendas e avaliações. |
@@ -155,15 +157,22 @@ uv run python manage.py check --deploy --settings=config.settings.prod
 
 ## 🤖 Declaração de Uso de Inteligência Artificial
 
-Em cumprimento das diretrizes de integridade académica e boas práticas da unidade curricular:
+**Ferramentas:** Google Gemini (Antigravity) e Claude Code (Anthropic).
 
-- **Ferramentas utilizadas:** Google Gemini (Antigravity AI Assistant) e Claude Code (Anthropic).
-- **Onde foram aplicadas:**
-  - Auxílio na estruturação inicial dos modelos de domínio para os recursos adicionais (`Review` e `Coupon`) e respetivas constraints relacionais.
-  - Implementação das suites de testes automatizados com `pytest` e fábricas `factory_boy`.
-  - Elaboração da documentação técnica e arquitetural em `docs/m1.md` e `docs/decisions.md`.
-  - Ficha 05 (Claude Code): Celery com Redis — `config/celery.py`, `config/settings/{base,test}.py`, `compose.yaml`, `shop/tasks.py` (recibo idempotente com `select_for_update` e retries; relatório com `PROGRESS`), `shop/services.py` (`transaction.on_commit` no `pay_order`), `shop/reports.py` + `shop/views.py` (`POST /reports/orders/` → 202, `GET /tasks/<id>/` só para o dono), migração `0007`, os testes em `shop/tests/test_async.py` e as decisões em `docs/decisions.md`. Verificado com `pytest`, `ruff`, `makemigrations --check`, `check --deploy` e um teste ponta a ponta com Redis e worker reais (email na consola do worker, `already-sent` na segunda entrega, `PROGRESS` → `SUCCESS`, 404 para outro utilizador).
-  - Ficha 04 (Claude Code): auditoria do repositório contra o enunciado e correções com testes — `core/exceptions.py` (`invalid_params` aninhados), `shop/management/commands/seed.py` (idempotência, sem lookup por id), `conftest.py`, e no frontend `NewOrderView.vue` (erro de stock por linha), `stores/auth.ts` + `router/index.ts` (sessão expirada → `/login`), `api/client.ts` (retry do `openapi-fetch`), `LoginView.vue`, mais os testes em `frontend/src/tests/` e `docs/ficha-04.md`. O código gerado foi revisto pelo autor antes de cada commit.
-- **Como o código foi validado:**
-  - Todo o código gerado foi inspecionado, revisto e testado manualmente pelos membros do grupo.
-  - Cada correção da Ficha 04 começou por um teste que falhava e só foi aceite com toda a bateria verde: `uv run pytest` (108 passed), `ruff check` / `ruff format --check`, `makemigrations --check`, e no frontend `type-check`, `lint`, `test:unit` (103 testes) e `build`.
+Por bloco de trabalho: **o que nós decidimos**, **o que a IA gerou** e **como foi verificado**. Os commits estão nas nossas contas; a IA não aparece como co-autora, por isso é aqui que fica registado o que ela fez. Na defesa explicamos e alteramos qualquer linha, incluindo as geradas.
+
+| Bloco · onde | O que nós decidimos / fizemos | O que a IA gerou (ferramenta) | Como foi verificado |
+|---|---|---|---|
+| **M1** · modelos `Review`/`Coupon`, testes `pytest` + `factory_boy`, `docs/m1.md`, `docs/decisions.md` | Definição do domínio, regras de negócio (compra verificada, unicidade de cupão e limites) e matriz de permissões | Estrutura inicial dos modelos e constraints, suites de testes, documentação (Gemini) | `uv run pytest`, `ruff check`/`format`, `makemigrations --check`, `check --deploy` e testes manuais via Swagger |
+| **SPA base e visual** · `frontend/` ([16acb08](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/16acb08), [3152266](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/3152266)) | Arquitetura de rotas, fluxo de compra, design tokens próprios (sem biblioteca UI) e remoção posterior de GSAP/Lenis ([#15](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/15)) | Estrutura inicial Vue 3 + Pinia, estilos e componentes de carrinho/checkout (Gemini / Claude Code) | `type-check`, `lint`, `test:unit`, `build` e navegação completa na SPA contra a API local |
+| **Ficha 04 · auditoria** · `core/exceptions.py`, `seed.py`, `conftest.py`, `NewOrderView.vue`, `stores/auth.ts`, `router/index.ts`, `api/client.ts`, `LoginView.vue` ([#5](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/5)) | Priorização dos requisitos do enunciado e revisão de cada correção antes de cada commit | Auditoria contra o enunciado, correções e testes (Claude Code) | Cada correção começou por um teste a falhar; bateria completa verde; fluxo percorrido na app real (guard, login, pagar, 409, erro de stock na linha) |
+| **Ficha 04 · feedback** · ciclo 401 num só sítio, `api/client.ts` ([#8](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/8)) | Decisão de centralizar o refresh/retry em `sendWithAuth()` seguindo o feedback do docente | Refactor e 13 testes de caracterização (Claude Code) | Testes escritos contra o código antigo antes do refactor; na app, access inválido → 401 → refresh → repetição 200 |
+| **Ficha 05** · Celery, `shop/tasks.py`, `reports.py`, migração `0007` ([#9](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/9)) | Escolha dos fluxos assíncronos (recibo idempotente e relatório com progresso) e isolamento por dono | Tarefas, endpoints 202, testes `test_async.py` (Claude Code) | `pytest`, `ruff`, `check --deploy`; ponta a ponta com Redis e worker reais (`already-sent` na 2.ª entrega, `PROGRESS` → `SUCCESS`, 404 a outro utilizador) |
+| **M2 · imagens** · `shop/media.py`, `ProductImage.vue` ([#4](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/4)) | Escolha de derivadas WebP (1200 px / 400 px), limites de segurança (5 MB / 40 MP) e fallback procedural | Pipeline WebP e testes (Claude Code) | `pytest` e Vitest; upload real servido pelo Nginx (`200 image/webp`) |
+| **M2 · ponto 8** · `Dockerfile`, `frontend/Dockerfile`, `nginx.conf`, `compose.prod.yaml`, job Docker no CI, ações em Node 24 ([#10](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/10), [#13](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/13), [#6](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/6)) | Arquitetura de origem única atrás do Nginx, healthchecks (`up --wait`) e flag `HTTPS_ENABLED` | Imagens, Nginx, compose, healthcheck (Claude Code) | Clone limpo (`down -v` → `up --wait` → `seed`) e smoke através do Nginx; o CI repete-o em cada push |
+| **M2 · ecrã de cupões** (Dário) · `GestaoCuponsView.vue`, router, menu, correções em `CouponSerializer` ([#11](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/11)) | Restrição ao papel `gestores`, imutabilidade de código/desconto e explicação do estado de validade | Ecrã, testes Vitest, correções do serializer (Claude Code) | Testes dos bugs escritos antes da correção (500 e 200 → 400); na app com `ana` (403, sem link) e `gestor` (criar, erros por campo, desativar); API parada → erro com retry |
+| **M2 · ponto 2** · `types.ts`, `Product.attributes`, `Problem` no OpenAPI ([#12](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/12)) | Política de zero tipos da API escritos à mão e validação automática no CI | Aliases gerados, migração `0008`, verificação no CI (Claude Code) | Campo mudado na API → `vue-tsc` falha onde é usado; reposto → 0 erros |
+| **M2 · ecrã de Review** (Dinis) · `shop/filters.py`, `MinhasAvaliacoesView.vue`, testes ([#16](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/16)) | Decisão do filtro `?mine=true`, imutabilidade de `product` na edição, revisão e correções em par (`b9b997f`) | Implementação do filtro, ecrã, testes pytest/Vitest e correções da review (Gemini / Antigravity) | `pytest`, `ruff`, `vue-tsc`, `lint`, Vitest (9 testes em `MinhasAvaliacoesView.spec.ts` + 2 de guard) e `build`; CI verde |
+| **Documentação M2** · `docs/m2.md`, este README, `docs/decisions.md` ([#14](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/14)) | Revisão de conteúdo, preenchimento das contribuições e validação conjunta antes da assinatura | Rascunho e consolidação a partir dos PRs e do histórico (Claude Code / Gemini) | Todos os links de commits e PRs conferidos contra a `main` |
+
+Fora da `main`: o redesign visual do PR [#7](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/7) (gerado com Claude Code) foi fechado sem merge.
