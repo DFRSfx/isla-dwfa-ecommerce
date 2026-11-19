@@ -194,3 +194,39 @@ def test_gestor_can_delete_image(media_root, django_capture_on_commit_callbacks)
     assert response.status_code == 200
     assert response.json()["image_url"] is None
     assert not any(media_root.rglob("*.webp"))
+
+
+def test_product_admin_auto_generates_webp_and_thumb(media_root):
+    """Submeter só `image` no Django Admin gera image_webp e image_thumb automaticamente."""
+    from django.contrib.admin.sites import AdminSite
+    from django.test import RequestFactory
+
+    from shop.admin import ProductAdmin
+    from shop.models import Product
+
+    product = ProductFactory()
+    ma = ProductAdmin(Product, AdminSite())
+    assert "image_webp" in ma.readonly_fields
+    assert "image_thumb" in ma.readonly_fields
+
+    form_cls = ma.get_form(RequestFactory().post("/admin/shop/product/"))
+    data = {
+        "name": product.name,
+        "slug": product.slug,
+        "sku": product.sku,
+        "description": product.description,
+        "price": str(product.price),
+        "stock": product.stock,
+        "category": product.category_id,
+        "is_active": product.is_active,
+        "attributes": "{}",
+    }
+    form = form_cls(data=data, files={"image": make_upload()}, instance=product)
+    assert form.is_valid(), form.errors
+    obj = form.save(commit=False)
+    ma.save_model(RequestFactory().post("/admin/shop/product/"), obj, form, change=True)
+
+    product.refresh_from_db()
+    assert product.image.name
+    assert product.image_webp.name.endswith(".webp")
+    assert product.image_thumb.name.endswith(".webp")

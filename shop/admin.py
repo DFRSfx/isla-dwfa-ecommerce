@@ -1,6 +1,42 @@
+from django import forms
 from django.contrib import admin
+from django.core.files.uploadedfile import UploadedFile
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from .media import clear_product_image, set_product_image, validate_upload
 from .models import Category, Coupon, Customer, Order, OrderItem, Payment, Product, Review
+
+
+class ProductAdminForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = (
+            "category",
+            "name",
+            "slug",
+            "sku",
+            "description",
+            "price",
+            "stock",
+            "is_active",
+            "attributes",
+            "image",
+        )
+
+    def clean_image(self):
+        upload = self.cleaned_data.get("image")
+        if isinstance(upload, UploadedFile):
+            try:
+                validate_upload(upload)
+            except DRFValidationError as exc:
+                detail = exc.detail
+                if isinstance(detail, dict) and "image" in detail:
+                    msgs = detail["image"]
+                    msg = str(msgs[0]) if isinstance(msgs, list) else str(msgs)
+                else:
+                    msg = str(detail)
+                raise forms.ValidationError(msg) from None
+        return upload
 
 
 @admin.register(Category)
@@ -12,11 +48,28 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductAdminForm
     list_display = ("name", "category", "price", "stock", "is_active", "created_at")
     search_fields = ("name", "sku", "slug")
     list_filter = ("is_active", "category")
     list_select_related = ("category",)
     prepopulated_fields = {"slug": ("name",)}
+    readonly_fields = ("image_webp", "image_thumb")
+
+    def save_model(self, request, obj, form, change):
+        if "image" not in form.changed_data:
+            super().save_model(request, obj, form, change)
+            return
+
+        upload = form.cleaned_data.get("image")
+        # Evita gravar o ficheiro cru antes da pipeline gerar image_webp e image_thumb.
+        obj.image = Product.objects.get(pk=obj.pk).image if change else None
+        super().save_model(request, obj, form, change)
+
+        if isinstance(upload, UploadedFile):
+            set_product_image(obj, upload)
+        elif not upload:
+            clear_product_image(obj)
 
 
 @admin.register(Customer)
