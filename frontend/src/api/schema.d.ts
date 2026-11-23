@@ -2219,8 +2219,10 @@ export interface operations {
     v1_products_list: {
         parameters: {
             query?: {
+                attr?: string;
                 category?: number;
                 category_slug?: string;
+                has_attr?: string;
                 in_stock?: boolean;
                 is_active?: boolean;
                 max_price?: number;

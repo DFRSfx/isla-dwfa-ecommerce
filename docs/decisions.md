@@ -150,6 +150,7 @@ Com `orders.filter(customer__user=self.request.user)` comentado falham 6 testes:
 - **Unicidade do código sem distinguir maiúsculas (correção ao M1)** — o código é guardado em maiúsculas depois do `UniqueValidator` do modelo; `"promo20"` passava a validação e a BD respondia 500 contra `PROMO20`.
 - **Cupão em destaque único na barra da loja (`Coupon.is_featured`, migração `0009`)** — `UniqueConstraint` parcial (`condition=Q(is_featured=True)`) garante no máximo 1 cupão em destaque; `GET /api/v1/coupons/featured/` (`AllowAny`) expõe apenas `{code, discount_percent}` se estiver válido (ou `204`), substituindo o `BEMVINDO10` hardcoded em `App.vue`.
 - **Permissões `shop.*` no grupo `gestores` (seed)** — o `gestor` mantém `is_superuser=False` (menor privilégio), mas passa a poder gerir os modelos da loja no `/admin/` (categorias, produtos, encomendas, cupões).
+- **Filtro JSONB em `Product.attributes` com índice GIN (`shop_prod_attrs_gin_idx`, migração `0010`)** — `GET /api/v1/products/?attr=Cor:Preto` (repetível) traduz para `attributes__contains={...}` (`@>`) e `?has_attr=Material` traduz para `attributes__has_key` (`?`). Escolhemos `GinIndex(fields=["attributes"])` com a classe por omissão `jsonb_ops` em vez de `jsonb_path_ops`, porque `jsonb_ops` acelera ambos os operadores (`@>` e `?`), enquanto `jsonb_path_ops` só acelera `@>`; `attributes__<k>__icontains` foi evitado porque força `Seq Scan` e não usa o índice GIN. Verificado com `EXPLAIN (FORMAT JSON)` no PostgreSQL.
 
 ### M2 — Ecrã "As minhas avaliações" (pontos 2, 6 e 9 · recurso Review)
 
