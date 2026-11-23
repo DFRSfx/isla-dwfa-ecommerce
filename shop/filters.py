@@ -1,4 +1,5 @@
 import django_filters
+from rest_framework.exceptions import ValidationError
 
 from .models import Coupon, Order, Product, Review
 
@@ -10,16 +11,60 @@ class ProductFilter(django_filters.FilterSet):
     category_slug = django_filters.CharFilter(field_name="category__slug", lookup_expr="exact")
     is_active = django_filters.BooleanFilter(field_name="is_active")
     in_stock = django_filters.BooleanFilter(method="filter_in_stock")
+    attr = django_filters.CharFilter(method="filter_attr")
+    has_attr = django_filters.CharFilter(method="filter_has_attr")
 
     class Meta:
         model = Product
-        fields = ["category", "category_slug", "min_price", "max_price", "is_active", "in_stock"]
+        fields = [
+            "category",
+            "category_slug",
+            "min_price",
+            "max_price",
+            "is_active",
+            "in_stock",
+            "attr",
+            "has_attr",
+        ]
 
     def filter_in_stock(self, queryset, name, value):
         """?in_stock=true -> stock > 0; ?in_stock=false -> esgotados · sold out."""
         if value is None:
             return queryset
         return queryset.filter(stock__gt=0) if value else queryset.filter(stock__lte=0)
+
+    def filter_attr(self, queryset, name, value):
+        """?attr=Cor:Preto (repetível: ?attr=Cor:Preto&attr=Corte:Slim).
+
+        Traduz para `attributes__contains={...}` (operador `@>` do PostgreSQL),
+        que utiliza o índice GIN `shop_prod_attrs_gin_idx`.
+        """
+        raw_values = (
+            self.request.query_params.getlist("attr")
+            if self.request is not None and hasattr(self.request, "query_params")
+            else [value]
+        )
+        pairs: dict[str, str] = {}
+        for raw in raw_values:
+            if not raw:
+                continue
+            if ":" not in raw:
+                raise ValidationError({"attr": "Use o formato chave:valor (ex.: Cor:Preto)."})
+            key, val = raw.split(":", 1)
+            key, val = key.strip(), val.strip()
+            if not key or not val:
+                raise ValidationError({"attr": "Use o formato chave:valor (ex.: Cor:Preto)."})
+            pairs[key] = val
+        if not pairs:
+            return queryset
+        return queryset.filter(attributes__contains=pairs)
+
+    def filter_has_attr(self, queryset, name, value):
+        """?has_attr=Material -> produtos que têm essa chave em `attributes` (operador `?`)."""
+        key = (value or "").strip()
+        if not key:
+            return queryset
+        return queryset.filter(attributes__has_key=key)
 
 
 class OrderFilter(django_filters.FilterSet):

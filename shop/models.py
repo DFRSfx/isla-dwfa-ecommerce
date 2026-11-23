@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils import timezone
 
@@ -58,6 +59,12 @@ class Product(models.Model):
             models.Index(
                 fields=["category", "is_active"],
                 name="shop_prod_cat_active_idx",
+            ),
+            # Índice GIN (jsonb_ops) sobre attributes: acelera @> (contains) e ? (has_key)
+            # no PostgreSQL sem cair em Seq Scan.
+            GinIndex(
+                fields=["attributes"],
+                name="shop_prod_attrs_gin_idx",
             ),
         ]
 
