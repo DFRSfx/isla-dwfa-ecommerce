@@ -11,6 +11,7 @@
  * Tudo pelo cliente tipado (api), com tipos gerados do OpenAPI.
  */
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useFetch } from '@/composables/useFetch'
@@ -18,12 +19,34 @@ import type { PatchedReviewRequest, Problem, ReviewRequest } from '@/types'
 
 type Review = components['schemas']['Review']
 type ReviewPage = components['schemas']['PaginatedReviewList']
-type OrderPage = components['schemas']['PaginatedOrderList']
+type Order = components['schemas']['Order']
+
+const route = useRoute()
+const router = useRouter()
+
+/* ---------- Paginação em "As minhas avaliações" (?page= no URL) ---------- */
+const page = computed(() => {
+  const n = Number(route.query.page)
+  return Number.isInteger(n) && n > 1 ? n : 1
+})
+
+function setQuery(patch: LocationQueryRaw): void {
+  const next: LocationQueryRaw = { ...route.query, ...patch }
+  for (const key of Object.keys(next)) {
+    if (next[key] === undefined || next[key] === '') delete next[key]
+  }
+  void router.replace({ query: next })
+}
 
 /* ---------- Avaliações do próprio ---------- */
 async function loadReviews(): Promise<ReviewPage> {
   const { data, error, response } = await api.GET('/api/v1/reviews/', {
-    params: { query: { mine: true } },
+    params: {
+      query: {
+        mine: true,
+        page: page.value > 1 ? page.value : undefined,
+      },
+    },
   })
   if (data === undefined) throw new ApiError(response.status, (error ?? null) as Problem | null)
   return data
@@ -32,26 +55,51 @@ async function loadReviews(): Promise<ReviewPage> {
 const { data: reviewsData, status: reviewsStatus, error: reviewsError, reload: reloadReviews } = useFetch(loadReviews)
 const reviews = computed<Review[]>(() => reviewsData.value?.results ?? [])
 
-/* ---------- Encomendas para calcular "por avaliar" ---------- */
-async function loadOrders(): Promise<OrderPage> {
-  const { data, error, response } = await api.GET('/api/v1/orders/', {
-    params: { query: {} },
-  })
-  if (data === undefined) throw new ApiError(response.status, (error ?? null) as Problem | null)
-  return data
+/* ---------- Encomendas completas para calcular "por avaliar" ---------- */
+async function loadAllPaidOrders(): Promise<Order[]> {
+  const allOrders: Order[] = []
+  let currentPage = 1
+  while (currentPage <= 10) {
+    const { data, error, response } = await api.GET('/api/v1/orders/', {
+      params: { query: { page: currentPage > 1 ? currentPage : undefined } },
+    })
+    if (data === undefined) throw new ApiError(response.status, (error ?? null) as Problem | null)
+    allOrders.push(...data.results)
+    if (!data.next) break
+    currentPage++
+  }
+  return allOrders
 }
 
-const { data: ordersData, status: ordersStatus, error: ordersError, reload: reloadOrders } = useFetch(loadOrders)
+const { data: ordersData, status: ordersStatus, error: ordersError, reload: reloadOrders } = useFetch(loadAllPaidOrders)
+
+/* ---------- Conjunto completo de produtos já avaliados ---------- */
+async function loadAllReviewedProductIds(): Promise<Set<number>> {
+  const set = new Set<number>()
+  let currentPage = 1
+  while (currentPage <= 10) {
+    const { data, error, response } = await api.GET('/api/v1/reviews/', {
+      params: { query: { mine: true, page: currentPage > 1 ? currentPage : undefined } },
+    })
+    if (data === undefined) throw new ApiError(response.status, (error ?? null) as Problem | null)
+    for (const r of data.results) set.add(r.product)
+    if (!data.next) break
+    currentPage++
+  }
+  return set
+}
+
+const { data: reviewedIdsData, reload: reloadReviewedIds } = useFetch(loadAllReviewedProductIds)
 
 /** Produtos únicos de encomendas paid/shipped ainda não avaliados. */
 const toReview = computed<{ productId: number; productName: string }[]>(() => {
   if (!ordersData.value) return []
-  const reviewedProductIds = new Set(reviews.value.map((r) => r.product))
+  const reviewedProductIds = reviewedIdsData.value ?? new Set(reviews.value.map((r) => r.product))
 
   const seen = new Set<number>()
   const result: { productId: number; productName: string }[] = []
 
-  for (const order of ordersData.value.results) {
+  for (const order of ordersData.value) {
     if (order.status !== 'paid' && order.status !== 'shipped') continue
     for (const item of order.items ?? []) {
       const pid = item.product
@@ -110,7 +158,7 @@ async function submitReview(productId: number): Promise<void> {
     if (created) {
       createNotice.value = 'Avaliação submetida com sucesso!'
       delete createForms[productId]
-      await Promise.all([reloadReviews(), reloadOrders()])
+      await Promise.all([reloadReviews(), reloadOrders(), reloadReviewedIds()])
       return
     }
     const body = (problem ?? null) as Problem | null
@@ -247,7 +295,7 @@ async function confirmDelete(): Promise<void> {
       return
     }
     editNotice.value = 'Avaliação apagada.'
-    await reloadReviews()
+    await Promise.all([reloadReviews(), reloadReviewedIds()])
   } catch {
     deleteError.value = 'Sem ligação ao servidor.'
   } finally {
@@ -477,7 +525,7 @@ function starLabel(n: number): string {
               <form class="form" novalidate @submit.prevent="() => saveEdit(review.id)">
                 <!-- Produto: imutável na API, só leitura na interface -->
                 <div class="field">
-                  <label>Produto</label>
+                  <span class="field__label">Produto</span>
                   <p class="input input--readonly">{{ review.product_name }}</p>
                   <small class="muted">O produto associado não pode ser alterado.</small>
                 </div>
@@ -552,6 +600,26 @@ function starLabel(n: number): string {
               </form>
             </template>
           </div>
+
+          <nav v-if="reviewsData && (reviewsData.previous || reviewsData.next)" class="pager" aria-label="Páginas">
+            <button
+              type="button"
+              class="btn btn--secondary"
+              :disabled="!reviewsData.previous"
+              @click="setQuery({ page: page - 1 > 1 ? page - 1 : undefined })"
+            >
+              Anterior
+            </button>
+            <span class="num">Página {{ page }}</span>
+            <button
+              type="button"
+              class="btn btn--secondary"
+              :disabled="!reviewsData.next"
+              @click="setQuery({ page: page + 1 })"
+            >
+              Seguinte
+            </button>
+          </nav>
         </template>
       </section>
     </div>
@@ -716,6 +784,12 @@ function starLabel(n: number): string {
 }
 .btn--danger:hover:not(:disabled) {
   background: #b91c1c;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
 }
 .notice {
   color: var(--c-emerald, #059669);
