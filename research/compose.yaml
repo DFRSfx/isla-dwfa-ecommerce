@@ -1,0 +1,134 @@
+# Ambiente do estudo WSGI vs ASGI · study environment.
+#
+# Uma variante de cada vez · one variant at a time:
+#   VARIANT=sync  docker compose -f research/compose.yaml --profile sync  up -d --build
+#   VARIANT=async docker compose -f research/compose.yaml --profile async up -d --build
+#
+# Workers/threads e paralelismo do LLM vêm do ambiente (valores provisórios até ao piloto)
+# Workers/threads and LLM parallelism come from the environment (provisional until the pilot)
+#
+# vCPUs fixas por serviço (cpuset), para não competirem entre si dentro da VM do WSL2.
+# O WSL2 mostra 20 vCPUs iguais e não diz quais são núcleos P ou E: isto separa os
+# serviços dentro da VM, não garante o núcleo físico. As duas variantes usam as mesmas.
+# Fixed vCPUs per service so they do not compete inside the WSL2 VM. WSL2 shows 20
+# identical vCPUs and hides P/E cores: this separates services, it does not pin physical
+# cores. Both variants use the same ones.
+#   0-1 sistema/WSL · 2-3 app · 4-5 PostgreSQL · 6 Nginx · 8-13 Ollama · 14-19 k6
+name: dwfa-research
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: research/docker/Dockerfile
+  environment: &app-env
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    SECRET_KEY: research-only-not-a-secret
+    ALLOWED_HOSTS: localhost
+    # Sem TLS no laboratório (como o compose.prod.yaml do M2) · no TLS in the lab
+    HTTPS_ENABLED: "False"
+    DATABASE_URL: postgres://dwfa:dwfa@db:5432/dwfa
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+    # Modelo pequeno escolhido no piloto e fixado depois · small model fixed after the pilot
+    LLM_MODEL: ${LLM_MODEL:?define LLM_MODEL (ex. ollama pull <modelo>)}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_TIMEOUT_S: "10"
+  depends_on:
+    db: { condition: service_healthy }
+    ollama: { condition: service_started }
+  # Orçamento igual para as duas variantes (D19) · same budget for both variants
+  cpuset: "2-3"
+  cpus: "2"
+  mem_limit: 1g
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dwfa
+      POSTGRES_USER: dwfa
+      POSTGRES_PASSWORD: dwfa
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dwfa -d dwfa"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    cpuset: "4-5"
+    cpus: "2"
+    mem_limit: 2g
+
+  # LLM real local, na GPU · real local LLM on the GPU
+  # Docker Desktop + WSL2 com GPU NVIDIA; sem GPU corre em CPU (muito mais lento)
+  ollama:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    environment:
+      # Pedidos em paralelo por modelo; fator do estudo · parallel requests per model
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-4}
+      # Modelo fica carregado entre execuções · model stays loaded between runs
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama:/root/.ollama
+    ports: ["11434:11434"]
+    cpuset: "8-13"
+    mem_limit: 8g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  app-sync:
+    <<: *app
+    profiles: [sync]
+    environment:
+      <<: *app-env
+      SUMMARY_MODE: sync
+    command: >
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 -k gthread
+      --workers ${SYNC_WORKERS:-5} --threads ${SYNC_THREADS:-8} --timeout 30
+
+  app-async:
+    <<: *app
+    profiles: [async]
+    environment:
+      <<: *app-env
+      SUMMARY_MODE: async
+    command: >
+      uvicorn config.asgi:application --host 0.0.0.0 --port 8000
+      --workers ${ASYNC_WORKERS:-2} --no-access-log
+
+  nginx:
+    image: nginx:1.27
+    profiles: [sync, async]
+    environment:
+      APP_UPSTREAM: app-${VARIANT:-sync}:8000
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    ports: ["8000:80"]
+    depends_on:
+      app-sync: { condition: service_started, required: false }
+      app-async: { condition: service_started, required: false }
+    cpuset: "6"
+    cpus: "1"
+    mem_limit: 256m
+
+  # Gerador de carga dentro da rede do compose, nas suas próprias vCPUs
+  # Load generator inside the compose network, on its own vCPUs
+  #   docker compose -f research/compose.yaml run --rm -e RATE=5 -e LABEL=... k6
+  k6:
+    image: grafana/k6:${K6_TAG:-latest}
+    profiles: [load]
+    environment:
+      BASE_URL: http://nginx:80
+      RESULTS_DIR: /results
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+    command: run /scripts/summary.js
+    cpuset: "14-19"
+    cpus: "6"
+    mem_limit: 2g
+
+volumes:
+  ollama: {}

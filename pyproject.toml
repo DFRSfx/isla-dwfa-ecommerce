@@ -15,6 +15,7 @@ dependencies = [
     "djangorestframework-simplejwt>=5.5.1",
     "drf-spectacular>=0.30.0",
     "gunicorn>=23.0",
+    "httpx>=0.28.1",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.2",
     "redis>=8.1.0",
@@ -26,6 +27,10 @@ dev = [
     "pytest-django>=4.9",
     "factory-boy>=3.3",
     "ruff>=0.9",
+]
+research = [
+    "matplotlib>=3.11.2",
+    "uvicorn>=0.54.0",
 ]
 
 [tool.ruff]

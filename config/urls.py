@@ -21,6 +21,7 @@ from shop.views import (
     ReviewViewSet,
     TaskStatusView,
 )
+from shop.views_summary import summary_async, summary_sync
 
 router = DefaultRouter()
 router.register("categories", CategoryViewSet, basename="category")
@@ -43,6 +44,13 @@ urlpatterns = [
     path("api/v1/me/", MeView.as_view(), name="me"),
     path("api/v1/reports/orders/", OrdersReportView.as_view(), name="orders-report"),
     path("api/v1/tasks/<str:task_id>/", TaskStatusView.as_view(), name="task-status"),
+    # Uma variante por processo, escolhida por SUMMARY_MODE (research/)
+    # One variant per process, picked by SUMMARY_MODE (research/)
+    path(
+        "api/v1/products/<int:pk>/summary/",
+        summary_async if settings.SUMMARY_MODE == "async" else summary_sync,
+        name="product-summary",
+    ),
     path("api/v1/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

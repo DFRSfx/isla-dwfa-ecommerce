@@ -245,3 +245,13 @@ CONTENT_SECURITY_POLICY = env(
         "frame-ancestors 'none';"
     ),
 )
+
+# Resumo de produto por LLM (research/) · LLM product summary (research/)
+# Qualquer API compatível com o formato OpenAI; em research/ é um Ollama local
+# Any OpenAI-compatible API; in research/ it is a local Ollama
+LLM_BASE_URL = env("LLM_BASE_URL", default="http://localhost:11434/v1")
+LLM_MODEL = env("LLM_MODEL", default="")
+LLM_API_KEY = env("LLM_API_KEY", default="")
+LLM_TIMEOUT_S = env.float("LLM_TIMEOUT_S", default=10.0)
+# "sync" (WSGI, Gunicorn gthread) ou "async" (ASGI, Uvicorn) · which view the URL serves
+SUMMARY_MODE = env("SUMMARY_MODE", default="sync")
