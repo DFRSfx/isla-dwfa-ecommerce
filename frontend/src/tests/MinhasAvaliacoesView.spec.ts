@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { reactive } from 'vue'
 import type { components } from '@/api/schema'
 
 type Review = components['schemas']['Review']
 type Order = components['schemas']['Order']
 type OrderItem = components['schemas']['OrderItem']
+
+const route = reactive<{ query: Record<string, string> }>({ query: {} })
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ replace: (to: { query: Record<string, string> }) => (route.query = to.query) }),
+}))
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -83,16 +90,12 @@ function stubApi(handlers: Record<string, (body: unknown) => Response>): Call[] 
   return calls
 }
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: {} }),
-  useRouter: () => ({ replace: vi.fn<() => void>() }),
-}))
-
 import MinhasAvaliacoesView from '@/views/MinhasAvaliacoesView.vue'
 
 describe('MinhasAvaliacoesView (ecrã do cliente · recurso Review)', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    route.query = {}
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -305,5 +308,34 @@ describe('MinhasAvaliacoesView (ecrã do cliente · recurso Review)', () => {
     vi.stubGlobal('fetch', vi.fn<() => Promise<Response>>(() => new Promise(() => {})))
     const wrapper = mount(MinhasAvaliacoesView)
     expect(wrapper.find('[aria-busy="true"]').exists()).toBe(true)
+  })
+
+  it('suporta navegação com paginação (?page=) e botões do pager', async () => {
+    route.query = { page: '2' }
+    const calls = stubApi({
+      'GET /api/v1/reviews/': () =>
+        json(200, {
+          count: 25,
+          next: null,
+          previous: 'http://localhost/api/v1/reviews/?mine=true&page=1',
+          results: [reviewFixture({ id: 21, title: 'Rev na página 2' })],
+        }),
+      'GET /api/v1/orders/': () => json(200, page([])),
+    })
+    const wrapper = mount(MinhasAvaliacoesView)
+    await flushPromises()
+
+    const reviewCall = calls.find((c) => c.method === 'GET' && c.path.includes('page=2'))
+    expect(reviewCall).toBeTruthy()
+    expect(wrapper.text()).toContain('Página 2')
+    expect(wrapper.text()).toContain('Rev na página 2')
+
+    // Clicar em "Anterior"
+    const prevBtn = wrapper.findAll('.pager button').find((b) => b.text() === 'Anterior')
+    expect(prevBtn?.attributes('disabled')).toBeUndefined()
+    await prevBtn!.trigger('click')
+    await flushPromises()
+
+    expect(route.query.page).toBeUndefined()
   })
 })

@@ -67,4 +67,85 @@ describe('ProductView (detalhe por rota)', () => {
     )
     expect(dl.text()).toContain('linho')
   })
+
+  it('gestor vê botão de moderação em cada avaliação e aviso informativo em vez do formulário', async () => {
+    const { useAuth } = await import('@/stores/auth')
+    const auth = useAuth()
+    auth.user = { id: 1, username: 'gestor', groups: ['gestores'] }
+
+    getMock.mockImplementation((path) =>
+      path.startsWith('/api/v1/products/')
+        ? Promise.resolve({
+            id: 7,
+            name: 'Linen Shirt',
+            sku: 'SKU-00007',
+            category: 1,
+            category_name: 'Shirts',
+            price: '49.90',
+            stock: 12,
+            is_active: true,
+            attributes: {},
+            created_at: '2026-11-01T10:00:00Z',
+            updated_at: '2026-11-01T10:00:00Z',
+          })
+        : Promise.resolve({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: 10,
+                product: 7,
+                product_name: 'Linen Shirt',
+                customer: 2,
+                customer_username: 'ana',
+                rating: 5,
+                title: 'Excelente',
+                comment: 'Muito boa',
+                created_at: '2026-11-01T10:00:00Z',
+                updated_at: '2026-11-01T10:00:00Z',
+              },
+            ],
+          }),
+    )
+
+    const wrapper = mount(ProductView, { props: { id: '7' } })
+    await flushPromises()
+
+    expect(wrapper.find('.review__mod-btn').exists()).toBe(true)
+    expect(wrapper.find('.review__mod-btn').text()).toContain('Remover (moderação)')
+    expect(wrapper.find('.review-form--gestor').exists()).toBe(true)
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('cliente autenticado vê formulário de avaliação com link para gerir as minhas avaliações', async () => {
+    const { useAuth } = await import('@/stores/auth')
+    const auth = useAuth()
+    auth.user = { id: 2, username: 'ana', groups: [] }
+
+    getMock.mockImplementation((path) =>
+      path.startsWith('/api/v1/products/')
+        ? Promise.resolve({
+            id: 7,
+            name: 'Linen Shirt',
+            sku: 'SKU-00007',
+            category: 1,
+            category_name: 'Shirts',
+            price: '49.90',
+            stock: 12,
+            is_active: true,
+            attributes: {},
+            created_at: '2026-11-01T10:00:00Z',
+            updated_at: '2026-11-01T10:00:00Z',
+          })
+        : Promise.resolve(emptyReviews),
+    )
+
+    const wrapper = mount(ProductView, { props: { id: '7' } })
+    await flushPromises()
+
+    expect(wrapper.find('.review-form form').exists()).toBe(true)
+    expect(wrapper.find('.review-form__link').exists()).toBe(true)
+    expect(wrapper.find('.review-form__link').text()).toContain('Gerir as minhas avaliações')
+  })
 })

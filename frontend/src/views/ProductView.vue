@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { get, post, ApiError } from '@/api/client'
+import { api, get, post, ApiError } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
 import { useAuth } from '@/stores/auth'
 import { useCartStore, MAX_LINE_QTY } from '@/stores/cart'
 import { useBagActions } from '@/composables/useBagActions'
 import { formatDate, formatPrice } from '@/utils/format'
 import { SIZES, stockState, type Size } from '@/utils/product'
-import type { Product, ReviewPage } from '@/types'
+import type { Problem, Product, ReviewPage } from '@/types'
 import GarmentFigure, { type GarmentView } from '@/components/GarmentFigure.vue'
 import ProductImage from '@/components/ProductImage.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
@@ -137,6 +137,32 @@ const submittingReview = ref(false)
 const reviewMessage = ref<string | null>(null)
 const reviewError = ref<string | null>(null)
 
+/* ---------- Moderação de avaliações (papel gestor · M2 ponto 6) ---------- */
+const moderatingId = ref<number | null>(null)
+const moderationError = ref<string | null>(null)
+
+async function moderateReview(reviewId: number): Promise<void> {
+  if (moderatingId.value !== null) return
+  if (!window.confirm('Remover esta avaliação como gestor?')) return
+  moderatingId.value = reviewId
+  moderationError.value = null
+  try {
+    const { response, error: problem } = await api.DELETE('/api/v1/reviews/{id}/', {
+      params: { path: { id: reviewId } },
+    })
+    if (!response.ok || problem) {
+      moderationError.value =
+        (problem as unknown as Problem | null)?.detail ?? 'Não foi possível remover a avaliação.'
+    } else {
+      await reloadReviews()
+    }
+  } catch {
+    moderationError.value = 'Sem ligação ao servidor.'
+  } finally {
+    moderatingId.value = null
+  }
+}
+
 async function submitReview(): Promise<void> {
   if (submittingReview.value || !newTitle.value.trim() || !newComment.value.trim()) return
   submittingReview.value = true
@@ -160,8 +186,10 @@ async function submitReview(): Promise<void> {
       const first = (v: unknown): string | null =>
         Array.isArray(v) && v.length ? String(v[0]) : typeof v === 'string' ? v : null
       reviewError.value =
-        first(p?.non_field_errors) ??
+        first(p?.rating) ??
         first(p?.product) ??
+        first(p?.non_field_errors) ??
+        p?.detail ??
         (e.status === 403
           ? 'Só clientes que compraram este artigo podem avaliá-lo.'
           : e.message || 'Não foi possível submeter a avaliação.')
@@ -368,6 +396,7 @@ async function submitReview(): Promise<void> {
         </aside>
 
         <div class="reviews__main">
+          <p v-if="moderationError" class="banner banner--error" role="alert">{{ moderationError }}</p>
           <ul v-if="reviews.length" class="review-list">
             <li v-for="rev in reviews" :key="rev.id" class="review">
               <div class="review__top">
@@ -376,17 +405,33 @@ async function submitReview(): Promise<void> {
               </div>
               <h3 v-if="rev.title" class="review__title">{{ rev.title }}</h3>
               <p v-if="rev.comment" class="review__body">{{ rev.comment }}</p>
-              <p class="review__author">
-                {{ rev.customer_username }} · <span class="review__verified">✓ Compra verificada</span>
-              </p>
+              <div class="review__footer">
+                <p class="review__author">
+                  {{ rev.customer_username }} · <span class="review__verified">✓ Compra verificada</span>
+                </p>
+                <button
+                  v-if="auth.isGestor"
+                  type="button"
+                  class="btn btn--danger btn--sm review__mod-btn"
+                  :disabled="moderatingId === rev.id"
+                  @click="moderateReview(rev.id)"
+                >
+                  {{ moderatingId === rev.id ? 'A remover…' : 'Remover (moderação)' }}
+                </button>
+              </div>
             </li>
           </ul>
           <p v-else-if="reviewsStatus !== 'loading'" class="reviews__empty">
             Sê o primeiro a avaliar esta peça.
           </p>
 
-          <div v-if="auth.isLoggedIn" class="review-form">
-            <h3 class="review-form__title">Escreve uma avaliação</h3>
+          <div v-if="auth.isLoggedIn && !auth.isGestor" class="review-form">
+            <div class="review-form__head">
+              <h3 class="review-form__title">Escreve uma avaliação</h3>
+              <RouterLink :to="{ name: 'minhas-avaliacoes' }" class="review-form__link">
+                Gerir as minhas avaliações →
+              </RouterLink>
+            </div>
             <p v-if="reviewMessage" class="banner banner--success" role="status">{{ reviewMessage }}</p>
             <p v-if="reviewError" class="banner banner--error" role="alert">{{ reviewError }}</p>
             <form @submit.prevent="submitReview">
@@ -421,6 +466,11 @@ async function submitReview(): Promise<void> {
                 {{ submittingReview ? 'A submeter…' : 'Submeter avaliação' }}
               </button>
             </form>
+          </div>
+          <div v-else-if="auth.isLoggedIn && auth.isGestor" class="review-form review-form--gestor">
+            <p class="muted">
+              Sessão de gestor: podes moderar avaliações diretamente nos botões acima.
+            </p>
           </div>
           <p v-else class="review-login">
             <RouterLink :to="{ name: 'login', query: { next: `/products/${props.id}` } }">
@@ -799,9 +849,28 @@ async function submitReview(): Promise<void> {
   max-width: 65ch;
 }
 .review__author {
-  margin-top: var(--s-3);
   font-size: 13px;
   color: var(--c-muted);
+}
+.review__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  flex-wrap: wrap;
+}
+.review__mod-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.btn--danger {
+  background: var(--c-ruby, #dc2626);
+  color: #fff;
+  border: none;
+}
+.btn--danger:hover:not(:disabled) {
+  background: #b91c1c;
 }
 .review__verified {
   color: var(--c-emerald);
@@ -822,10 +891,32 @@ async function submitReview(): Promise<void> {
   margin-top: var(--s-10);
   max-width: 560px;
 }
+.review-form__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+  flex-wrap: wrap;
+}
 .review-form__title {
   font-size: 18px;
   line-height: 26px;
-  margin-bottom: var(--s-4);
+  margin-bottom: 0;
+}
+.review-form__link {
+  font-size: 13px;
+  color: var(--c-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review-form__link:hover {
+  color: var(--c-ink);
+}
+.review-form--gestor {
+  padding: var(--s-4);
+  background: var(--c-sunken);
+  border-radius: var(--r-md);
 }
 .review-form form {
   display: flex;
