@@ -86,9 +86,9 @@ jobs:
         working-directory: frontend
         run: npm run type-check
 
-      - name: Lint (Oxlint & ESLint)
+      - name: Lint (Oxlint & ESLint, check-only)
         working-directory: frontend
-        run: npm run lint
+        run: npx oxlint . && npx eslint .
 
       - name: Unit tests (Vitest)
         working-directory: frontend
