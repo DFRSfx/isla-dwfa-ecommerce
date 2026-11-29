@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, F, Prefetch, Sum
+from django.db.models import Count, DecimalField, F, OuterRef, Prefetch, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -134,7 +134,15 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         items = OrderItem.objects.select_related("product")
-        line = F("items__quantity") * F("items__unit_price")
+        # Subquery correlacionada: calcula o total só para as 20 encomendas da página,
+        # evitando o JOIN + GROUP BY sobre toda a tabela antes do LIMIT (Ficha 06).
+        total_subquery = Subquery(
+            OrderItem.objects.filter(order=OuterRef("pk"))
+            .values("order")
+            .annotate(s=Sum(F("quantity") * F("unit_price")))
+            .values("s")[:1],
+            output_field=DecimalField(max_digits=10, decimal_places=2),
+        )
         orders = Order.objects.all()
         if getattr(self, "swagger_fake_view", False):
             # Geração do schema OpenAPI corre sem utilizador · schema generation has no user
@@ -143,11 +151,11 @@ class OrderViewSet(viewsets.ModelViewSet):
             # Camada 1: um cliente só vê as suas · layer 1: a customer only sees their own
             orders = orders.filter(customer__user=self.request.user)
         return (
-            orders.select_related("customer__user")
+            orders.select_related("customer__user", "coupon")
             .prefetch_related(Prefetch("items", items))
             .annotate(
                 total=Coalesce(
-                    Sum(line),
+                    total_subquery,
                     Decimal("0.00"),
                     output_field=DecimalField(max_digits=10, decimal_places=2),
                 )
