@@ -1,6 +1,15 @@
-"""Middleware de segurança para injeção de cabeçalhos HTTP Content-Security-Policy (CSP)."""
+"""Middlewares transversais: cabeçalho CSP (Ficha 03) e medição/logs de pedidos (Ficha 06)."""
+
+import logging
+import time
+from uuid import uuid4
 
 from django.conf import settings
+from django.db import connection
+
+from core.metrics import REQUEST_DB_DURATION_MS, REQUEST_DB_QUERIES
+
+request_logger = logging.getLogger("core.request")
 
 
 class ContentSecurityPolicyMiddleware:
@@ -28,4 +37,71 @@ class ContentSecurityPolicyMiddleware:
         policy = getattr(settings, "CONTENT_SECURITY_POLICY", self.DEFAULT_POLICY)
         if policy and "Content-Security-Policy" not in response:
             response["Content-Security-Policy"] = policy
+        return response
+
+
+class RequestLogMiddleware:
+    """Mede duração total, número de queries e tempo de BD em cada pedido.
+
+    - Adiciona o cabeçalho `Server-Timing: app;dur=..., db;dur=...;desc="N queries"`.
+    - Regista uma linha estruturada (sem PII: só `user_id`, nunca email/nome/token).
+    - Alimenta os histogramas Prometheus `shop_request_db_queries` e `shop_request_db_duration_ms`.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        db_queries = 0
+        db_seconds = 0.0
+
+        def _track_query(execute, sql, params, many, context):
+            nonlocal db_queries, db_seconds
+            t0 = time.perf_counter()
+            try:
+                return execute(sql, params, many, context)
+            finally:
+                db_queries += 1
+                db_seconds += time.perf_counter() - t0
+
+        request_id = request.headers.get("X-Request-ID") or uuid4().hex[:12]
+        start = time.perf_counter()
+        with connection.execute_wrapper(_track_query):
+            response = self.get_response(request)
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        db_ms = round(db_seconds * 1000, 2)
+
+        match = getattr(request, "resolver_match", None)
+        view_name = (match.view_name if match and match.view_name else None) or "unmatched"
+        user = getattr(request, "user", None)
+        user_id = user.pk if user is not None and user.is_authenticated else None
+
+        response["Server-Timing"] = (
+            f'app;dur={duration_ms}, db;dur={db_ms};desc="{db_queries} queries"'
+        )
+        response["X-Request-ID"] = request_id
+
+        if request.path != "/metrics":
+            REQUEST_DB_QUERIES.labels(view=view_name).observe(db_queries)
+            REQUEST_DB_DURATION_MS.labels(view=view_name).observe(db_ms)
+            request_logger.info(
+                "%s %s -> %s (%.1f ms, %d queries, db %.1f ms)",
+                request.method,
+                view_name,
+                response.status_code,
+                duration_ms,
+                db_queries,
+                db_ms,
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "view": view_name,
+                    "status": response.status_code,
+                    "duration_ms": duration_ms,
+                    "db_queries": db_queries,
+                    "db_ms": db_ms,
+                    "user_id": user_id,
+                },
+            )
+
         return response

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # apps de terceiros · third party apps
+    "django_prometheus",
     "rest_framework",
     "django_filters",
     "drf_spectacular",
@@ -43,6 +44,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "django_prometheus.middleware.PrometheusBeforeMiddleware",
     # CORS primeiro: tem de responder aos preflight antes de qualquer outro middleware
     # CORS first: it must answer preflights before any other middleware
     "corsheaders.middleware.CorsMiddleware",
@@ -54,6 +56,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.RequestLogMiddleware",
+    "django_prometheus.middleware.PrometheusAfterMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -231,6 +235,27 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="loja@dwfa.local")
 # Pausa por encomenda no relatório (simula trabalho a sério; 0 nos testes)
 # Per-order pause in the report (stands in for real work; 0 in tests)
 REPORT_STEP_SECONDS = env.float("REPORT_STEP_SECONDS", default=0.2)
+
+# Logging estruturado (Ficha 06): JSON por omissão (LOG_JSON=true); em dev pode ser texto legível.
+LOG_JSON = env.bool("LOG_JSON", default=True)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": {"()": "core.logs.JsonFormatter"},
+        "text": {"format": "[%(levelname)s] %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json" if LOG_JSON else "text",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": env("LOG_LEVEL", default="INFO"),
+    },
+}
 
 # Content Security Policy (CSP - Ficha 03 Opcional)
 CONTENT_SECURITY_POLICY = env(

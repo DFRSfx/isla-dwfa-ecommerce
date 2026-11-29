@@ -5,6 +5,7 @@ from django.db.models import Count, F
 from django.utils import timezone
 from rest_framework import exceptions, status
 
+from core.metrics import ORDERS_PAID
 from core.services import log_audit
 
 from .models import (
@@ -131,7 +132,13 @@ def pay_order(order: Order) -> Order:
         # could reach the worker before the commit (still-pending order) or outlive a
         # rolled-back payment
         order_id = order.pk
-        transaction.on_commit(lambda: send_order_receipt.delay(order_id))
+        has_coupon = "true" if order.coupon_id else "false"
+
+        def _after_commit() -> None:
+            send_order_receipt.delay(order_id)
+            ORDERS_PAID.labels(has_coupon=has_coupon).inc()
+
+        transaction.on_commit(_after_commit)
 
     return order
 
