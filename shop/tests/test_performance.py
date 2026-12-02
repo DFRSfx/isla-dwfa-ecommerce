@@ -73,6 +73,30 @@ def test_order_list_query_count_does_not_grow(django_assert_num_queries):
     assert len(resp_20.json()["results"]) == 20
 
 
+def test_order_pending_filter_query_count_does_not_grow(django_assert_num_queries):
+    """Passo 6 (Dinis): GET /api/v1/orders/?status=pending mantém 3 queries com 5 e 20 linhas."""
+    api = _gestor_client()
+    _make_orders(5)
+    customer = CustomerFactory()
+    OrderFactory(customer=customer, status=OrderStatus.PAID)
+    OrderFactory(customer=customer, status=OrderStatus.CANCELLED)
+
+    # Aquece (carrega grupo gestores / caches internas)
+    warm = api.get("/api/v1/orders/?status=pending")
+    assert warm.status_code == 200
+
+    with django_assert_num_queries(3):
+        resp_5 = api.get("/api/v1/orders/?status=pending")
+    assert resp_5.status_code == 200
+    assert len(resp_5.json()["results"]) == 5
+
+    _make_orders(15)
+    with django_assert_num_queries(3):
+        resp_20 = api.get("/api/v1/orders/?status=pending")
+    assert resp_20.status_code == 200
+    assert len(resp_20.json()["results"]) == 20
+
+
 def test_server_timing_header_and_metrics_endpoint():
     """Passo 1 + Parte 3 (Opção A): Server-Timing em cada pedido e /metrics acessível."""
     api = APIClient()

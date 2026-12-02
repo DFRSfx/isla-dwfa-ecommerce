@@ -142,6 +142,10 @@ class Order(models.Model):
                 fields=["-created_at"],
                 name="shop_order_created_desc_idx",
             ),
+            models.Index(
+                fields=["status", "-created_at"],
+                name="shop_order_status_created_idx",
+            ),
         ]
 
     def __str__(self):
