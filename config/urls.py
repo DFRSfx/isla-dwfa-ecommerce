@@ -46,6 +46,8 @@ urlpatterns = [
     path("api/v1/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    # Métricas Prometheus (/metrics): só na rede interna (Nginx não encaminha /metrics)
+    path("", include("django_prometheus.urls")),
 ]
 
 # Media em desenvolvimento (static() devolve [] com DEBUG=False) · dev-only media serving
