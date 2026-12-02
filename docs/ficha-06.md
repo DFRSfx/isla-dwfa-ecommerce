@@ -25,7 +25,7 @@ Medições recolhidas antes de qualquer otimização sobre o volume acima (`50 0
 | Elemento | Endpoint | Antes (queries · db_mediana · cliente_mediana · p95) | Depois (queries · db_mediana · cliente_mediana · p95) | Correção | Commit |
 |---|---|---|---|---|---|
 | **Dário Soares (`DFRSfx`)** | `GET /api/v1/orders/` | `5 queries · 166.0 ms DB · 215.5 ms cli (p95 253.6 ms)` | `5 queries · 12.4 ms DB · 50.4 ms cli (p95 74.2 ms)` (**−92.5% DB / 13× mais rápido**) | Índice `shop_order_created_desc_idx` em `(-created_at)` + `select_related("customer__user", "coupon")` (também eliminou o N+1 de `14 → 5 queries` em `?status=pending`) + substituição de `annotate(Sum)` global por `Subquery` correlacionada avaliada só nas 20 linhas da página + teste `test_order_list_query_count_does_not_grow`. | [`ee2e2b0`](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/ee2e2b0) |
-| **Dinis Soares Paiva (`dinispaiva`)** | *[[Preencher pelo Dinis no seu commit — ex.: `GET /api/v1/orders/?status=pending` ou `GET /api/v1/reviews/?product=<id>`]]* | *[[Antes]]* | *[[Depois]]* | *[[Descrição da correção + teste `django_assert_num_queries`]]* | *[[Link para o commit do Dinis]]* |
+| **Dinis Soares Paiva (`dinispaiva`)** | `GET /api/v1/orders/?status=pending` | `5 queries · 8.5 ms DB (p95 10.7 ms) · 67.2 ms cli (p95 100.8 ms)` | `5 queries · 7.2 ms DB (p95 8.6 ms) · 66.6 ms cli (p95 94.5 ms)` (**−15.3% DB mediana / −19.6% DB p95**) | Índice composto `shop_order_status_created_idx` em `("status", "-created_at")` para eliminar `Rows Removed by Filter` ao filtrar por estado + ordenação descendente, mais teste `test_order_pending_filter_query_count_does_not_grow`. | [`028f533`](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/028f533) |
 
 ### Evidência `EXPLAIN (ANALYZE, BUFFERS)` — Dário (`GET /api/v1/orders/`)
 
@@ -33,6 +33,13 @@ Medições recolhidas antes de qualquer otimização sobre o volume acima (`50 0
   - `Buffers: shared hit=2075` · **`Execution Time: 142.856 ms`**
 - **Depois (`ee2e2b0`):** `Limit (20)` diretamente sobre `Index Scan using shop_order_created_desc_idx on shop_order` com `SubPlan 1 (loops=20)` via índice `shop_orderitem_order_id_*`.
   - `Buffers: shared hit=122 read=2` (**17× menos buffers**) · **`Execution Time: 0.266 ms`** (**537× mais rápido na query principal**)
+
+### Evidência `EXPLAIN (ANALYZE, BUFFERS)` — Dinis (`GET /api/v1/orders/?status=pending`)
+
+- **Antes (`028f533^`):** `Limit (20)` sobre `Index Scan using shop_order_created_desc_idx on shop_order` com `Filter: ((status)::text = 'pending'::text)` e `Rows Removed by Filter: 418`.
+  - `Buffers: shared hit=10` · **`Execution Time: 0.095 ms`**
+- **Depois (`028f533`):** `Limit (20)` diretamente sobre `Index Scan using shop_order_status_created_idx on shop_order` com `Index Cond: ((status)::text = 'pending'::text)` e **0** linhas descartadas por filtro.
+  - `Buffers: shared hit=7` · **`Execution Time: 0.066 ms`**
 
 ---
 
@@ -49,10 +56,10 @@ Escolhemos a **Opção A (`django-prometheus` + `/metrics` interno + métrica de
 
 ---
 
-## Checklist de Verificação (Base Comum + Parte do Dário)
+## Checklist de Verificação
 
 - `uv run ruff format --check .` e `uv run ruff check .` — **0 erros**
 - `uv run python manage.py makemigrations --check --dry-run` — **sem migrações em falta**
 - `uv run python manage.py check --deploy --settings=config.settings.prod` — **0 avisos**
-- `uv run pytest -q` (PostgreSQL 16) — **159 testes a passar** (incluindo `shop/tests/test_performance.py`)
-- **Pendente antes da tag `ficha-06`:** commit individual do Dinis com a sua otimização + teste `django_assert_num_queries` + preenchimento da sua linha na tabela acima.
+- `uv run pytest -q` (PostgreSQL 16) — **160 testes a passar** (incluindo `shop/tests/test_performance.py`)
+- Ambas as partes individuais (Dário e Dinis) concluídas e medidas; pronto para merge do PR #22 e criação da tag `ficha-06`.
