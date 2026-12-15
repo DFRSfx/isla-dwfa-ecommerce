@@ -268,4 +268,68 @@ describe('GestaoCuponsView (ecrã do gestor · recurso Coupon)', () => {
     await flushPromises()
     expect(calls[0]!.path).toBe('/api/v1/coupons/?search=natal')
   })
+
+  it('um 403 ao criar cupão mostra a recusa sem limpar o formulário nem alterar a lista', async () => {
+    stubApi({
+      'GET /api/v1/coupons/': () => json(200, page([coupon({ id: 1, code: 'BEMVINDO10' })])),
+      'POST /api/v1/coupons/': () =>
+        json(403, {
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Apenas gestores podem criar cupões.',
+        }),
+    })
+    const wrapper = mount(GestaoCuponsView)
+    await flushPromises()
+    await fillForm(wrapper)
+    await wrapper.find('form.form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Apenas gestores podem criar cupões.')
+    expect((wrapper.find('#cp-code').element as HTMLInputElement).value).toBe('natal25')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+  })
+
+  it('um 409 ao alterar estado de um cupão mostra o conflito e preserva o estado anterior na tabela', async () => {
+    stubApi({
+      'GET /api/v1/coupons/': () => json(200, page([coupon({ id: 4, code: 'ATIVO10', is_active: true })])),
+      'PATCH /api/v1/coupons/4/': () =>
+        json(409, {
+          status: 409,
+          title: 'Conflict',
+          detail: 'Cupão em utilização concorrente.',
+        }),
+    })
+    const wrapper = mount(GestaoCuponsView)
+    await flushPromises()
+
+    await wrapper.findAll('tbody button').find((b) => b.text() === 'Desativar')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Cupão em utilização concorrente.')
+    expect(wrapper.find('tbody tr').text()).toContain('Válido')
+    expect(wrapper.find('tbody tr').text()).toContain('Desativar')
+  })
+
+  it('um 403 no carregamento inicial mostra o estado de erro e permite Retry após recuperar permissão', async () => {
+    let denied = true
+    const calls = stubApi({
+      'GET /api/v1/coupons/': () =>
+        denied
+          ? json(403, { status: 403, title: 'Forbidden', detail: 'Permissão de gestor necessária.' })
+          : json(200, page([coupon({ id: 7, code: 'RECOVER10' })])),
+    })
+    const wrapper = mount(GestaoCuponsView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Não foi possível carregar os cupões')
+    expect(wrapper.text()).toContain('Permissão de gestor necessária.')
+
+    denied = false
+    await wrapper.findAll('button').find((b) => b.text() === 'Tentar novamente')!.trigger('click')
+    await flushPromises()
+
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2)
+    expect(wrapper.find('tbody').text()).toContain('RECOVER10')
+  })
 })
