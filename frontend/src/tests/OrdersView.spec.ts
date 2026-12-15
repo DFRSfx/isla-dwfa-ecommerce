@@ -180,4 +180,90 @@ describe('OrdersView', () => {
     expect(wrapper.find('button').exists()).toBe(true)
     expect(getMock).toHaveBeenCalledTimes(1)
   })
+
+  it('exportar relatório inicia tarefa 202, mostra progresso e apresenta o resumo final', async () => {
+    vi.useFakeTimers()
+    try {
+      getMock
+        .mockResolvedValueOnce(page([order({ id: 1 }), order({ id: 2, status: 'paid' })]))
+        .mockResolvedValueOnce({
+          id: 'task-123',
+          state: 'PROGRESS',
+          progress: { current: 1, total: 2 },
+          result: null,
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'task-123',
+          state: 'SUCCESS',
+          progress: null,
+          result: { orders: 2, amount: '75.00', by_status: { pending: 1, paid: 1 } },
+          error: null,
+        })
+      postMock.mockResolvedValue({ id: 'task-123', status_url: '/api/v1/tasks/task-123/' })
+
+      const wrapper = mount(OrdersView)
+      await flushPromises()
+
+      const exportBtn = wrapper.find('.orders__export')
+      expect(exportBtn.exists()).toBe(true)
+      await exportBtn.trigger('click')
+      await flushPromises()
+
+      expect(postMock).toHaveBeenCalledWith('/api/v1/reports/orders/')
+      expect(getMock).toHaveBeenCalledWith('/api/v1/tasks/task-123/', undefined)
+      expect(wrapper.text()).toContain('Processadas 1 de 2 encomendas')
+      expect(wrapper.find('progress').exists()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Relatório concluído')
+      expect(wrapper.text()).toContain('2 encomendas')
+      expect(wrapper.text()).toContain('75,00')
+      expect(wrapper.text()).toContain('Pendente: 1')
+      expect(wrapper.text()).toContain('Paga: 1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('se a tarefa de relatório falhar mostra erro e permite tentar novamente', async () => {
+    getMock
+      .mockResolvedValueOnce(page([order({ id: 1 })]))
+      .mockResolvedValueOnce({
+        id: 'task-fail',
+        state: 'FAILURE',
+        progress: null,
+        result: null,
+        error: 'Worker indisponível',
+      })
+      .mockResolvedValueOnce({
+        id: 'task-ok',
+        state: 'SUCCESS',
+        progress: null,
+        result: { orders: 1, amount: '30.00', by_status: { pending: 1 } },
+        error: null,
+      })
+    postMock
+      .mockResolvedValueOnce({ id: 'task-fail', status_url: '/api/v1/tasks/task-fail/' })
+      .mockResolvedValueOnce({ id: 'task-ok', status_url: '/api/v1/tasks/task-ok/' })
+
+    const wrapper = mount(OrdersView)
+    await flushPromises()
+
+    await wrapper.find('.orders__export').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Erro ao gerar relatório')
+    expect(wrapper.text()).toContain('Worker indisponível')
+
+    const retry = wrapper.findAll('.report-panel button').find((b) => b.text() === 'Tentar novamente')!
+    await retry.trigger('click')
+    await flushPromises()
+
+    expect(postMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('Relatório concluído')
+    expect(wrapper.text()).toContain('30,00')
+  })
 })

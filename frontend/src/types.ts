@@ -36,6 +36,10 @@ export type TokenRefreshResponse = Schemas['TokenRefresh']
 /** Corpo de erro RFC 9457 (application/problem+json), declarado no OpenAPI. */
 export type Problem = Schemas['Problem']
 
+/** Tarefas assíncronas Celery (202 Accepted + polling de progresso). */
+export type TaskAccepted = Schemas['TaskAccepted']
+export type TaskStatus = Schemas['TaskStatus']
+
 /* Envelopes do PageNumberPagination, um por recurso, como o OpenAPI os gera. */
 export type ProductPage = Schemas['PaginatedProductList']
 export type CategoryPage = Schemas['PaginatedCategoryList']

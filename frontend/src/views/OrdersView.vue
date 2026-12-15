@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { get, post, ApiError } from '@/api/client'
 import { useFetch } from '@/composables/useFetch'
@@ -7,7 +7,7 @@ import { formatDate, formatPrice, fromCents, toCents } from '@/utils/format'
 import { buildTrackingSteps } from '@/utils/orderTracking'
 import OrderStatusBadge from '@/components/OrderStatusBadge.vue'
 import OrderTracking from '@/components/OrderTracking.vue'
-import type { Order, OrderPage, OrderStatus } from '@/types'
+import type { Order, OrderPage, OrderStatus, TaskAccepted, TaskStatus } from '@/types'
 
 const PAGE_SIZE = 20
 
@@ -90,7 +90,7 @@ async function pay(order: Order): Promise<void> {
   try {
     // The server stamps paid_at; reloading shows it and respects the active filter.
     await post(`/api/v1/orders/${order.id}/pay/`)
-    actionMessage.value = `Pagamento da encomenda #${order.id} confirmado.`
+    actionMessage.value = `Pagamento da encomenda #${order.id} confirmado. Recibo enviado em segundo plano.`
     await reload()
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) {
@@ -104,16 +104,179 @@ async function pay(order: Order): Promise<void> {
     payingId.value = null
   }
 }
+
+/* ---------- Async report export (POST 202 + GET /api/v1/tasks/<id>/) ---------- */
+const REPORT_POLL_MS = 400
+const reportPhase = ref<'idle' | 'running' | 'done' | 'error'>('idle')
+const reportProgress = ref<{ current: number; total: number } | null>(null)
+const reportSummary = ref<{
+  orders: number
+  amount: string
+  byStatus: { label: string; count: number }[]
+} | null>(null)
+const reportError = ref<string | null>(null)
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let activeRun = 0
+
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+onUnmounted(() => {
+  activeRun += 1
+  stopPolling()
+})
+
+function parseReportResult(result: Record<string, unknown> | null): {
+  orders: number
+  amount: string
+  byStatus: { label: string; count: number }[]
+} {
+  const orders = typeof result?.orders === 'number' ? result.orders : 0
+  const amount = typeof result?.amount === 'string' ? result.amount : '0.00'
+  const rawByStatus =
+    result?.by_status && typeof result.by_status === 'object'
+      ? (result.by_status as Record<string, unknown>)
+      : {}
+  const byStatus = Object.entries(rawByStatus)
+    .filter(([, v]) => typeof v === 'number' && v > 0)
+    .map(([key, v]) => ({
+      label: key in STATUS_LABELS ? STATUS_LABELS[key as OrderStatus] : key,
+      count: v as number,
+    }))
+  return { orders, amount, byStatus }
+}
+
+async function pollTask(taskId: string, runId: number): Promise<void> {
+  if (runId !== activeRun) return
+  try {
+    const task = await get<TaskStatus>(`/api/v1/tasks/${taskId}/`)
+    if (runId !== activeRun) return
+    if (task.progress) {
+      reportProgress.value = task.progress
+    }
+    if (task.state === 'SUCCESS') {
+      reportSummary.value = parseReportResult(task.result)
+      reportPhase.value = 'done'
+      return
+    }
+    if (task.state === 'FAILURE' || task.state === 'REVOKED') {
+      reportError.value = task.error || 'Falha ao gerar o relatório de encomendas.'
+      reportPhase.value = 'error'
+      return
+    }
+    pollTimer = setTimeout(() => {
+      void pollTask(taskId, runId)
+    }, REPORT_POLL_MS)
+  } catch (e) {
+    if (runId !== activeRun) return
+    reportError.value = e instanceof Error ? e.message : 'Falha ao consultar estado do relatório.'
+    reportPhase.value = 'error'
+  }
+}
+
+async function startReport(): Promise<void> {
+  if (reportPhase.value === 'running') return
+  stopPolling()
+  const runId = ++activeRun
+  reportPhase.value = 'running'
+  reportProgress.value = null
+  reportSummary.value = null
+  reportError.value = null
+  try {
+    const accepted = await post<TaskAccepted>('/api/v1/reports/orders/')
+    if (runId !== activeRun) return
+    await pollTask(accepted.id, runId)
+  } catch (e) {
+    if (runId !== activeRun) return
+    reportError.value = e instanceof Error ? e.message : 'Não foi possível iniciar a exportação.'
+    reportPhase.value = 'error'
+  }
+}
+
+function dismissReport(): void {
+  activeRun += 1
+  stopPolling()
+  reportPhase.value = 'idle'
+  reportProgress.value = null
+  reportSummary.value = null
+  reportError.value = null
+}
 </script>
 
 <template>
   <div class="orders container">
     <header class="orders__head">
-      <h1 class="orders__title">As minhas encomendas</h1>
-      <p v-if="data" class="orders__count num" aria-live="polite">
-        {{ data.count }} {{ data.count === 1 ? 'encomenda' : 'encomendas' }}
-      </p>
+      <div>
+        <h1 class="orders__title">As minhas encomendas</h1>
+        <p v-if="data" class="orders__count num" aria-live="polite">
+          {{ data.count }} {{ data.count === 1 ? 'encomenda' : 'encomendas' }}
+        </p>
+      </div>
+      <button
+        v-if="data && data.count > 0"
+        type="button"
+        class="btn btn--secondary orders__export"
+        :disabled="reportPhase === 'running'"
+        :aria-busy="reportPhase === 'running'"
+        @click="startReport"
+      >
+        {{ reportPhase === 'running' ? 'A gerar relatório…' : 'Exportar relatório' }}
+      </button>
     </header>
+
+    <section
+      v-if="reportPhase !== 'idle'"
+      class="report-panel"
+      aria-label="Relatório de encomendas"
+      aria-live="polite"
+    >
+      <div v-if="reportPhase === 'running'" class="report-panel__row">
+        <div>
+          <strong class="kicker">Relatório assíncrono em curso</strong>
+          <p v-if="reportProgress && reportProgress.total > 0" class="muted num">
+            Processadas {{ reportProgress.current }} de {{ reportProgress.total }} encomendas…
+          </p>
+          <p v-else class="muted">A aguardar resposta do worker…</p>
+        </div>
+        <progress
+          v-if="reportProgress && reportProgress.total > 0"
+          class="report-panel__bar"
+          :value="reportProgress.current"
+          :max="reportProgress.total"
+        />
+      </div>
+
+      <div v-else-if="reportPhase === 'done' && reportSummary" class="report-panel__row">
+        <div>
+          <strong class="kicker">Relatório concluído</strong>
+          <p class="report-panel__metrics num">
+            {{ reportSummary.orders }} {{ reportSummary.orders === 1 ? 'encomenda' : 'encomendas' }}
+            · Total: <strong>{{ formatPrice(reportSummary.amount) }}</strong>
+            <template v-if="reportSummary.byStatus.length">
+              ({{ reportSummary.byStatus.map((s) => `${s.label}: ${s.count}`).join(', ') }})
+            </template>
+          </p>
+        </div>
+        <button type="button" class="btn btn--ghost" @click="dismissReport">Fechar</button>
+      </div>
+
+      <div v-else-if="reportPhase === 'error'" class="report-panel__row" role="alert">
+        <div>
+          <strong class="kicker">Erro ao gerar relatório</strong>
+          <p class="report-panel__error">{{ reportError }}</p>
+        </div>
+        <div class="report-panel__actions">
+          <button type="button" class="btn btn--secondary" @click="startReport">
+            Tentar novamente
+          </button>
+          <button type="button" class="btn btn--ghost" @click="dismissReport">Fechar</button>
+        </div>
+      </div>
+    </section>
 
     <div class="filters" role="group" aria-label="Filtrar por estado">
       <button
@@ -447,5 +610,39 @@ async function pay(order: Order): Promise<void> {
   .card__foot .btn {
     width: 100%;
   }
+}
+
+.orders__export {
+  flex-shrink: 0;
+}
+.report-panel {
+  margin-bottom: var(--s-6);
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+}
+.report-panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.report-panel__metrics {
+  margin-top: var(--s-1);
+}
+.report-panel__bar {
+  width: 180px;
+  height: 8px;
+  accent-color: var(--c-ink);
+}
+.report-panel__error {
+  margin-top: var(--s-1);
+  color: var(--c-danger, #b42318);
+}
+.report-panel__actions {
+  display: flex;
+  gap: var(--s-2);
 }
 </style>
