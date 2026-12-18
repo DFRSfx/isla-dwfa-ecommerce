@@ -24,7 +24,8 @@ test('cliente: login, encomenda, pagamento e relatório assíncrono', async ({ p
   await expect(addToBagBtn).toBeEnabled()
   await addToBagBtn.click()
 
-  // 3. Finalizar encomenda a partir do saco
+  // 3. Abrir o saco através do toast e finalizar encomenda
+  await page.getByRole('button', { name: 'Ver saco' }).click()
   const checkoutBtn = page.getByRole('button', { name: /Finalizar encomenda/i })
   await expect(checkoutBtn).toBeVisible()
   await checkoutBtn.click()
@@ -41,7 +42,7 @@ test('cliente: login, encomenda, pagamento e relatório assíncrono', async ({ p
   const payBtn = page.getByRole('button', { name: /^Pagar / }).first()
   await expect(payBtn).toBeVisible()
   await payBtn.click()
-  await expect(page.getByRole('status')).toContainText('Recibo enviado em segundo plano')
+  await expect(page.getByText(/Recibo enviado em segundo plano/i)).toBeVisible()
 
   // 5. Exportar relatório assíncrono (POST 202 + worker Celery + polling)
   await page.getByRole('button', { name: 'Exportar relatório' }).click()
