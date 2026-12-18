@@ -9,6 +9,7 @@ Figura 2: p95 da latência acrescentada (Django) e do tempo do LLM, por taxa e v
 
 from __future__ import annotations
 
+import argparse
 import csv
 import statistics as st
 from collections import defaultdict
@@ -20,12 +21,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parent / "results"
-NAMES = {"sync": "Síncrona (Gunicorn gthread)", "async": "Assíncrona (Uvicorn)"}
+NAMES = {
+    "sync": "Síncrona (Gunicorn gthread)",
+    "async": "Assíncrona (Uvicorn, CSP síncrono)",
+    "async-csp": "Assíncrona (Uvicorn, CSP async)",
+}
 
 
-def load() -> dict:
+def load(results_dir: Path) -> dict:
     groups: dict = defaultdict(list)
-    with (RESULTS / "summary.csv").open(encoding="utf-8") as fh:
+    with (results_dir / "summary.csv").open(encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
             groups[(r["variant"], r["ollama_num_parallel"], int(r["rate"]))].append(r)
     return groups
@@ -39,7 +44,11 @@ def mean_sd(rows, key):
 
 
 def main() -> None:
-    groups = load()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--results-dir", default="", help="subpasta dentro de research/results/")
+    a = ap.parse_args()
+    results_dir = RESULTS / a.results_dir if a.results_dir else RESULTS
+    groups = load(results_dir)
     series: dict = defaultdict(list)
     for (variant, par, rate), rows in sorted(groups.items()):
         series[(variant, par)].append((rate, rows))
@@ -67,8 +76,8 @@ def main() -> None:
     ax.legend(fontsize=6)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(RESULTS / "fig-debito.png")
-    fig.savefig(RESULTS / "fig-debito.pdf")
+    fig.savefig(results_dir / "fig-debito.png")
+    fig.savefig(results_dir / "fig-debito.pdf")
 
     fig, ax = plt.subplots(figsize=(3.5, 2.4))
     for (variant, par), pts in series.items():
@@ -90,9 +99,9 @@ def main() -> None:
     ax.legend(fontsize=6)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(RESULTS / "fig-p95.png")
-    fig.savefig(RESULTS / "fig-p95.pdf")
-    print("figuras em", RESULTS)
+    fig.savefig(results_dir / "fig-p95.png")
+    fig.savefig(results_dir / "fig-p95.pdf")
+    print("figuras em", results_dir)
 
 
 if __name__ == "__main__":

@@ -61,8 +61,8 @@ services:
   ollama:
     image: ollama/ollama:${OLLAMA_TAG:-latest}
     environment:
-      # Pedidos em paralelo por modelo; fator do estudo · parallel requests per model
-      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-4}
+      # Pedidos em paralelo por modelo; fixado após piloto v3 (fits em ~5.9/8 GB VRAM)
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-16}
       # Modelo fica carregado entre execuções · model stays loaded between runs
       OLLAMA_KEEP_ALIVE: "-1"
     volumes:
@@ -86,7 +86,7 @@ services:
       SUMMARY_MODE: sync
     command: >
       gunicorn config.wsgi:application --bind 0.0.0.0:8000 -k gthread
-      --workers ${SYNC_WORKERS:-5} --threads ${SYNC_THREADS:-8} --timeout 30
+      --workers ${SYNC_WORKERS:-2} --threads ${SYNC_THREADS:-4} --timeout 30
 
   app-async:
     <<: *app
@@ -98,9 +98,20 @@ services:
       uvicorn config.asgi:application --host 0.0.0.0 --port 8000
       --workers ${ASYNC_WORKERS:-2} --no-access-log
 
+  app-async-csp:
+    <<: *app
+    profiles: [async-csp]
+    environment:
+      <<: *app-env
+      SUMMARY_MODE: async
+      ASYNC_CSP_MIDDLEWARE: "True"
+    command: >
+      uvicorn config.asgi:application --host 0.0.0.0 --port 8000
+      --workers ${ASYNC_WORKERS:-2} --no-access-log
+
   nginx:
     image: nginx:1.27
-    profiles: [sync, async]
+    profiles: [sync, async, async-csp]
     environment:
       APP_UPSTREAM: app-${VARIANT:-sync}:8000
     volumes:
@@ -109,6 +120,7 @@ services:
     depends_on:
       app-sync: { condition: service_started, required: false }
       app-async: { condition: service_started, required: false }
+      app-async-csp: { condition: service_started, required: false }
     cpuset: "6"
     cpus: "1"
     mem_limit: 256m

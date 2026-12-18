@@ -1,0 +1,15 @@
+# Registo de Utilização de IA Generativa — Trabalho de Investigação (TI)
+
+Este documento regista o uso de ferramentas de IA generativa durante o desenvolvimento do estudo experimental **Django Síncrono (WSGI) vs Assíncrono (ASGI) com um LLM real local**, complementando a declaração presente no artigo IEEE e no `README.md`.
+
+| Data | Membro | Ferramenta / Modelo | Ficheiro / Tarefa | O que foi gerado / assistido | Como foi verificado e validado |
+|---|---|---|---|---|---|
+| 2026-11-23 | Dário Soares | Antigravity (Gemini) | `shop/summary.py`, `shop/views_summary.py`, `shop/tests/test_summary.py` | Estrutura inicial das vistas `summary_sync` (`def`) e `summary_async` (`async def`) com cliente `httpx` e testes de paridade com LLM falso | Execução de `uv run pytest shop/tests/test_summary.py` (`11 passed`) e revisão manual linha a linha para garantir paridade exata de prompts, timeouts e códigos HTTP (`200`, `404`, `502`, `504`, `405`). |
+| 2026-11-24 | Dário Soares | Antigravity (Gemini) | `research/compose.yaml`, `research/k6/summary.js`, `research/run.py`, `research/collect.py`, `research/plot.py` | Esqueleto da stack Docker isolada (`cpuset`), script k6 em modelo aberto (`constant-arrival-rate`), recolha de `docker stats`/`nvidia-smi` e geração de gráficos `matplotlib` | Inspeção manual dos limites de CPU/RAM e `cpuset`, execução do piloto (`piloto_v3`) e conferência cruzada entre os JSON do k6, `results/summary.csv` e os gráficos gerados. |
+| 2026-11-24 | Dinis Soares Paiva | Assistente IA | `research/README.md`, revisão de protocolo e análise | Revisão de clareza da documentação, verificação das hipóteses e apoio na estruturação da revisão de literatura / texto do rascunho | Revisão cruzada entre os dois membros e conferência de todos os números contra os ficheiros CSV originais do repositório. |
+| 2026-12-18 | Dário Soares | Antigravity (Gemini) | `research/setup.py`, `research/compose.yaml`, `research/run.py`, `research/collect.py`, `research/plot.py` | Criação do script único de preparação (`setup.py`), fixação de `OLLAMA_NUM_PARALLEL=16` e `workers`/`threads` (`2×4` sync vs `2` async), normalização de colunas `k6` em `collect.py` e suporte a `--results-dir` em `plot.py` | Execução local completa da matriz final numa única sessão com pré-carregamento do modelo na GPU, confirmação de `100% GPU` via `ollama ps` e validação dos valores agregados no `summary.csv`. |
+| 2026-12-18 | Dário Soares & Dinis Soares Paiva | Antigravity (Gemini) | Artigo final (PDF IEEE) | Apoio na revisão gramatical, formatação LaTeX/IEEE e verificação de consistência entre tabelas, gráficos e texto | Todos os valores numéricos, estatísticas (média ± desvio padrão) e conclusões foram verificados diretamente contra `research/results/final/summary.csv` e revistos por ambos os autores. |
+
+## Princípios adotados
+- Nenhuma medição foi gerada ou alterada por IA: todos os números provêm de execuções reais registadas em `research/results/` (JSON do k6, CSVs de `docker stats` e `nvidia-smi`).
+- Ambos os membros compreendem e assumem responsabilidade integral por todo o código, configuração experimental e texto submetido.

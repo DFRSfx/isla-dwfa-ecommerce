@@ -10,6 +10,7 @@ EN: one row per run in research/results/summary.csv; only the "measure" scenario
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -42,8 +43,8 @@ def window(row: dict) -> tuple[datetime, datetime]:
     return start, start + timedelta(seconds=seconds(row["duration"]))
 
 
-def docker_stats(label: str, t0: datetime, t1: datetime) -> dict:
-    path = RESULTS / f"{label}.docker.csv"
+def docker_stats(results_dir: Path, label: str, t0: datetime, t1: datetime) -> dict:
+    path = results_dir / f"{label}.docker.csv"
     out: dict = {}
     if not path.exists():
         return out
@@ -55,14 +56,16 @@ def docker_stats(label: str, t0: datetime, t1: datetime) -> dict:
                 per.setdefault(r["container"], []).append((float(r["cpu_pct"]), mib(r["mem"])))
     for name, samples in per.items():
         svc = re.sub(r"^dwfa-research-|-\d+$", "", name)  # ex. app-sync, ollama, db
+        if svc.startswith("k6-run-"):
+            svc = "k6"
         cpu = [c for c, _ in samples]
         out[f"{svc}_cpu_pct_mean"] = sum(cpu) / len(cpu)
         out[f"{svc}_mem_mib_max"] = max(m for _, m in samples)
     return out
 
 
-def gpu_stats(label: str, t0: datetime, t1: datetime) -> dict:
-    path = RESULTS / f"{label}.gpu.csv"
+def gpu_stats(results_dir: Path, label: str, t0: datetime, t1: datetime) -> dict:
+    path = results_dir / f"{label}.gpu.csv"
     if not path.exists():
         return {}
     rows = []
@@ -86,14 +89,18 @@ def gpu_stats(label: str, t0: datetime, t1: datetime) -> dict:
 
 
 def main() -> int:
-    runs_csv = RESULTS / "runs.csv"
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--results-dir", default="", help="subpasta dentro de research/results/")
+    a = ap.parse_args()
+    results_dir = RESULTS / a.results_dir if a.results_dir else RESULTS
+    runs_csv = results_dir / "runs.csv"
     if not runs_csv.exists():
         print("sem runs.csv: correr research/run.py primeiro")
         return 1
     rows = []
     with runs_csv.open(encoding="utf-8") as fh:
         for run in csv.DictReader(fh):
-            k6_json = RESULTS / f"{run['label']}.json"
+            k6_json = results_dir / f"{run['label']}.json"
             if not k6_json.exists():
                 print(f"aviso: falta {k6_json.name}")
                 continue
@@ -136,16 +143,20 @@ def main() -> int:
                 "lat_p95_ms": metric(
                     m, "http_req_duration{scenario:measure}", "p(95)", float("nan")
                 ),
+                "ok_p50_ms": metric(m, "ok_duration_ms", "med", float("nan")),
+                "ok_p95_ms": metric(m, "ok_duration_ms", "p(95)", float("nan")),
                 "added_p50_ms": metric(m, "added_latency_ms", "med", float("nan")),
                 "added_p95_ms": metric(m, "added_latency_ms", "p(95)", float("nan")),
+                "added_ratio_p50": metric(m, "added_ratio", "med", float("nan")),
+                "added_ratio_p95": metric(m, "added_ratio", "p(95)", float("nan")),
                 "upstream_p50_ms": metric(m, "upstream_ms", "med", float("nan")),
                 "upstream_p95_ms": metric(m, "upstream_ms", "p(95)", float("nan")),
             }
             # Critério do nível sustentado (protocolo §7) · sustained-level rule
             row["sustained"] = row["fail_pct_of_started"] < 1 and row["dropped_pct_of_offered"] < 1
             t0, t1 = window(run)
-            row.update(docker_stats(run["label"], t0, t1))
-            row.update(gpu_stats(run["label"], t0, t1))
+            row.update(docker_stats(results_dir, run["label"], t0, t1))
+            row.update(gpu_stats(results_dir, run["label"], t0, t1))
             app_cpu = row.get(f"app-{run['variant']}_cpu_pct_mean")
             row["app_cpu_s_per_req"] = (
                 app_cpu / 100 * dur / ok if app_cpu is not None and ok else ""
@@ -155,7 +166,7 @@ def main() -> int:
         print("nada para juntar")
         return 1
     fields = list(dict.fromkeys(k for r in rows for k in r))
-    out = RESULTS / "summary.csv"
+    out = results_dir / "summary.csv"
     with out.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()

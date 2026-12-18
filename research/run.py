@@ -29,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -121,17 +122,51 @@ def parse_gpu(line: str) -> dict | None:
     )
 
 
+def preload_model(model: str, timeout_s: int = 60) -> None:
+    """Envia um pedido curto ao Ollama para garantir o modelo carregado na GPU antes da matriz."""
+    url = "http://127.0.0.1:11434/v1/chat/completions"
+    body = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": "ok"}],
+            "max_tokens": 1,
+            "temperature": 0,
+        }
+    ).encode("utf-8")
+    deadline = time.monotonic() + timeout_s
+    last_err: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            req = urllib.request.Request(
+                url, data=body, headers={"Content-Type": "application/json"}, method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                if resp.status == 200:
+                    print(f"modelo pré-carregado na GPU: {model}", flush=True)
+                    return
+        except Exception as exc:
+            last_err = exc
+            time.sleep(2)
+    raise RuntimeError(f"falha ao pré-carregar {model} em {timeout_s}s: {last_err}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--variants", nargs="+", choices=["sync", "async"], default=["sync"])
+    ap.add_argument(
+        "--variants", nargs="+", choices=["sync", "async", "async-csp"], default=["sync"]
+    )
     ap.add_argument("--rates", nargs="+", type=int, required=True, help="pedidos/s oferecidos")
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--seed", type=int, default=None, help="seed da ordem (default: aleatória)")
     ap.add_argument("--model", default=os.environ.get("LLM_MODEL"))
-    ap.add_argument("--parallel", default=os.environ.get("OLLAMA_NUM_PARALLEL", "4"))
+    ap.add_argument("--parallel", default=os.environ.get("OLLAMA_NUM_PARALLEL", "16"))
+    ap.add_argument("--sync-workers", default=os.environ.get("SYNC_WORKERS", "2"))
+    ap.add_argument("--sync-threads", default=os.environ.get("SYNC_THREADS", "4"))
+    ap.add_argument("--async-workers", default=os.environ.get("ASYNC_WORKERS", "2"))
     ap.add_argument("--warmup", default="30s")
     ap.add_argument("--duration", default="120s")
     ap.add_argument("--tag", default="", help="prefixo dos rótulos, ex. piloto")
+    ap.add_argument("--results-dir", default="", help="subpasta dentro de research/results/")
     ap.add_argument("--skip-existing", action="store_true", help="salta execuções já concluídas")
     ap.add_argument("--dry-run", action="store_true", help="só mostra a ordem")
     a = ap.parse_args()
@@ -151,14 +186,21 @@ def main() -> int:
     if a.dry_run:
         return 0
 
-    RESULTS.mkdir(exist_ok=True)
-    env = {**os.environ, "LLM_MODEL": a.model, "OLLAMA_NUM_PARALLEL": str(a.parallel)}
-    env.setdefault("SYNC_WORKERS", "5")
-    env.setdefault("SYNC_THREADS", "8")
-    env.setdefault("ASYNC_WORKERS", "2")
+    out_dir = RESULTS / a.results_dir if a.results_dir else RESULTS
+    out_dir.mkdir(parents=True, exist_ok=True)
+    container_results = f"/results/{a.results_dir}" if a.results_dir else "/results"
+    env = {
+        **os.environ,
+        "LLM_MODEL": a.model,
+        "OLLAMA_NUM_PARALLEL": str(a.parallel),
+        "SYNC_WORKERS": str(a.sync_workers),
+        "SYNC_THREADS": str(a.sync_threads),
+        "ASYNC_WORKERS": str(a.async_workers),
+    }
 
-    # Ollama com o paralelismo pedido (recria o container se mudou)
-    sh(COMPOSE + ["up", "-d", "ollama"], env)
+    # Ollama com o paralelismo pedido (recria o container se mudou) + pré-carregamento na GPU
+    sh(COMPOSE + ["up", "-d", "db", "ollama"], env)
+    preload_model(a.model)
 
     # Primeiro id de produto (o seed não começa necessariamente em 1)
     first_id = subprocess.run(
@@ -182,7 +224,7 @@ def main() -> int:
     ).stdout.strip()
     print(f"FIRST_ID={first_id}")
 
-    runs_csv = RESULTS / "runs.csv"
+    runs_csv = out_dir / "runs.csv"
     new_file = not runs_csv.exists()
     current = None
     with runs_csv.open("a", newline="", encoding="utf-8") as fh:
@@ -211,12 +253,12 @@ def main() -> int:
             label = "-".join(
                 x for x in [a.tag, variant, f"p{a.parallel}", f"r{rate}", f"rep{rep}"] if x
             )
-            if a.skip_existing and (RESULTS / f"{label}.json").exists():
+            if a.skip_existing and (out_dir / f"{label}.json").exists():
                 print(f"skip (já existe): {label}", flush=True)
                 continue
             if variant != current:
                 # Uma variante de cada vez · one variant at a time
-                for other in ("sync", "async"):
+                for other in ("sync", "async", "async-csp"):
                     sh(
                         COMPOSE + ["--profile", other, "stop", f"app-{other}", "nginx"],
                         env,
@@ -241,7 +283,7 @@ def main() -> int:
                 current = variant
             stats = Sampler(
                 ["docker", "stats", "--format", "{{json .}}"],
-                RESULTS / f"{label}.docker.csv",
+                out_dir / f"{label}.docker.csv",
                 parse_docker,
             )
             gpu = Sampler(
@@ -252,7 +294,7 @@ def main() -> int:
                     "-l",
                     "1",
                 ],
-                RESULTS / f"{label}.gpu.csv",
+                out_dir / f"{label}.gpu.csv",
                 parse_gpu,
             )
             stats.start()
@@ -269,6 +311,8 @@ def main() -> int:
                     f"RATE={rate}",
                     "-e",
                     f"LABEL={label}",
+                    "-e",
+                    f"RESULTS_DIR={container_results}",
                     "-e",
                     f"WARMUP={a.warmup}",
                     "-e",

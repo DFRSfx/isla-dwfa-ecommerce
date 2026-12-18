@@ -6,10 +6,12 @@ O endpoint `POST /api/v1/products/{id}/summary/` lê um produto e pede um resumo
 a um LLM real e pequeno, a correr localmente com Ollama na GPU. Comparamos a mesma vista em
 modo síncrono (Gunicorn `gthread`) e assíncrono (Uvicorn).
 
-> **Estado (2026-11-24): variante síncrona medida para o rascunho.** 18 execuções concluídas
-> (`sync`, `OLLAMA_NUM_PARALLEL=4`, Gunicorn `5×8`, taxas `2, 5, 8, 10, 12, 15` ped./s, `N=3`,
-> `20s` aquecimento + `60s` medição, seed `986747179`), `results/summary.csv` e figuras geradas.
-> Falta a campanha final (piloto completo, variante assíncrona, `N=5`, `30s + 120s`).
+> **Estado (2026-12-18): scripts preparados para a campanha final.**
+> - Adicionado `research/setup.py` (comando único de preparação).
+> - Fixados `OLLAMA_NUM_PARALLEL=16`, Gunicorn `2×4` (`sync`) e Uvicorn `2` workers (`async`) após o piloto v3.
+> - Criado [`docs/registo-ia.md`](../docs/registo-ia.md) citado na declaração de IA.
+> - Pré-carregamento explícito do modelo na GPU (`preload_model`) ativo antes da matriz em `research/run.py`.
+> - Resultados do rascunho preservados em `results/summary.csv`; campanha final será gravada em `results/final/`.
 
 ## O que está aqui
 
@@ -34,50 +36,39 @@ uv run pytest shop/tests/test_summary.py
 
 Ferramentas: Docker Desktop com WSL2 e GPU NVIDIA, k6 (ou a imagem `grafana/k6`).
 
-## Correr uma variante (provisório)
+## Preparação (um único comando)
 
 ```sh
-# 0. Modelo (uma vez por volume)
-export LLM_MODEL=<modelo pequeno escolhido no piloto>
-docker compose -f research/compose.yaml up -d ollama
-docker compose -f research/compose.yaml exec ollama ollama pull $LLM_MODEL
+python research/setup.py
+```
+
+O `research/setup.py` instala as dependências (`uv sync --group research`), sobe PostgreSQL e Ollama (`OLLAMA_NUM_PARALLEL=16`), descarrega `llama3.2:1b` no volume se ainda não existir, aplica migrações e carrega o seed determinístico (`--products 1000`).
+
+Para confirmar que o modelo cabe em GPU antes da matriz:
+
+```sh
 docker compose -f research/compose.yaml exec ollama ollama ps   # confirmar "100% GPU"
-
-# 1. Variante síncrona
-VARIANT=sync docker compose -f research/compose.yaml --profile sync up -d --build
-
-# 2. Dados (uma vez por volume)
-docker compose -f research/compose.yaml run --rm app-sync python manage.py migrate
-docker compose -f research/compose.yaml run --rm app-sync python manage.py seed --products 1000
-
-# 3. Carga: 5 pedidos/s, 30 s de aquecimento, 120 s de medição (k6 nas vCPUs 14-19)
-docker compose -f research/compose.yaml --profile load run --rm -e RATE=5 -e LABEL=sync-r5-rep1 k6
-# -> research/results/sync-r5-rep1.json
-
-# 4. Desligar a app antes da outra variante (o Ollama pode ficar)
-docker compose -f research/compose.yaml --profile sync down
 ```
 
-Para a variante assíncrona: `VARIANT=async`, `--profile async`, `app-async`.
-
-Os serviços têm vCPUs fixas (`cpuset` no `compose.yaml`): 2-3 app, 4-5 PostgreSQL, 6 Nginx,
-8-13 Ollama, 14-19 k6. O WSL2 mostra 20 vCPUs iguais e não revela quais são núcleos P ou E,
-por isso isto separa os serviços dentro da VM mas não fixa núcleos físicos.
-
-## Matriz, CSV e figuras
+## Matriz final (uma única sessão), CSV e figuras
 
 ```sh
-# Linha de base: o LLM sozinho, sem Django (mesmo prompt)
-docker compose -f research/compose.yaml --profile load run --rm -e LLM_MODEL=llama3.2:1b -e RATE=5 -e LABEL=piloto-llm-p4-r5 k6 run /scripts/llm.js
+# 1. Pré-visualizar a ordem aleatória (dry-run)
+python research/run.py --variants sync async --rates 2 5 8 10 12 15 20 --reps 3 \
+  --model llama3.2:1b --parallel 16 --sync-workers 2 --sync-threads 4 --async-workers 2 \
+  --warmup 30s --duration 60s --tag final --results-dir final --dry-run
 
-# Matriz do rascunho (18 execuções, ~35 min): ordem aleatória por repetição, seed em results/runs.csv
-python research/run.py --variants sync --rates 2 5 8 10 12 15 --reps 3 --seed 986747179 --model llama3.2:1b --parallel 4 --warmup 20s --duration 60s --tag rasc --dry-run
-python research/run.py --variants sync --rates 2 5 8 10 12 15 --reps 3 --seed 986747179 --model llama3.2:1b --parallel 4 --warmup 20s --duration 60s --tag rasc
-# Para retomar após interrupção sem repetir execuções já concluídas: acrescentar --skip-existing
+# 2. Correr a matriz completa numa só sessão (pré-carrega o modelo na GPU antes da 1.ª execução)
+python research/run.py --variants sync async --rates 2 5 8 10 12 15 20 --reps 3 \
+  --model llama3.2:1b --parallel 16 --sync-workers 2 --sync-threads 4 --async-workers 2 \
+  --warmup 30s --duration 60s --tag final --results-dir final
 
-python research/collect.py                        # -> results/summary.csv (uma linha por execução)
-uv run --group research python research/plot.py   # -> results/fig-debito.*, fig-p95.*
+# 3. Agregar resultados e gerar figuras em results/final/
+python research/collect.py --results-dir final
+uv run --group research python research/plot.py --results-dir final
 ```
+
+Registo de utilização de IA generativa: [`docs/registo-ia.md`](../docs/registo-ia.md).
 
 Cada execução grava em `results/`: o JSON do k6, `<label>.docker.csv` (`docker stats` por
 segundo) e `<label>.gpu.csv` (`nvidia-smi` por segundo).
