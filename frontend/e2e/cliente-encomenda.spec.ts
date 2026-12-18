@@ -8,7 +8,7 @@ test('cliente: login, encomenda, pagamento e relatório assíncrono', async ({ p
   // 1. Login com credenciais de demonstração do seed
   await page.goto('/login')
   await page.getByLabel('Utilizador').fill('ana')
-  await page.getByLabel('Palavra-passe').fill('pass1234')
+  await page.getByLabel('Palavra-passe', { exact: true }).fill('pass1234')
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL(/\/orders$/)
   await expect(page.getByRole('heading', { name: 'As minhas encomendas' })).toBeVisible()
