@@ -129,6 +129,32 @@ jobs:
           # Rota privada sem sessão continua a dar 401 (a API recusa, não o Nginx)
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/orders/)" = "401"
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Playwright (E2E)
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests against compose.prod
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
       - name: Logs on failure
         if: failure()
         run: docker compose -f compose.prod.yaml logs --tail=100

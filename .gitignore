@@ -10,6 +10,8 @@ __pycache__/
 # Node (a partir da Aula 05 · from Aula 05 on)
 node_modules/
 dist/
+playwright-report/
+test-results/
 
 # Segredos e dados locais · secrets and local data — NUNCA no git · NEVER in git
 .env
