@@ -12,7 +12,7 @@ test('cliente sem papel gestor é bloqueado ao tentar aceder a /gestao/cupoes', 
 
   await page.goto('/gestao/cupoes')
   await expect(page).toHaveURL(/\/products$/)
-  await expect(page.getByRole('heading', { name: 'Gestão de cupões' })).not.toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cupões de desconto' })).not.toBeVisible()
 })
 
 test('gestor acede a /gestao/cupoes, vê os cupões do seed e altera estado na tabela', async ({ page }) => {
@@ -24,7 +24,7 @@ test('gestor acede a /gestao/cupoes, vê os cupões do seed e altera estado na t
 
   await page.goto('/gestao/cupoes')
   await expect(page).toHaveURL(/\/gestao\/cupoes$/)
-  await expect(page.getByRole('heading', { name: 'Gestão de cupões' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cupões de desconto' })).toBeVisible()
 
   const firstRow = page.locator('table tbody tr').first()
   await expect(firstRow).toBeVisible()
