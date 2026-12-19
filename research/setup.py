@@ -74,7 +74,18 @@ def main() -> int:
 
     # 4. Migrações e seed determinístico de produtos
     sh(
-        COMPOSE + ["--profile", "sync", "run", "--rm", "--no-deps", "app-sync", "python", "manage.py", "migrate"],
+        COMPOSE
+        + [
+            "--profile",
+            "sync",
+            "run",
+            "--rm",
+            "--no-deps",
+            "app-sync",
+            "python",
+            "manage.py",
+            "migrate",
+        ],
         env=env,
     )
     sh(
