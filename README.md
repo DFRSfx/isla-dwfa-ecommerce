@@ -9,12 +9,12 @@ Docente: David Vaz ([@davidmgvaz](https://github.com/davidmgvaz))
 
 ## 👥 Grupo de Trabalho
 
-| Membro | Nº | GitHub | Recurso (M1) | Ecrã na SPA (M2 · ponto 9) |
-|---|:---:|:---:|:---:|---|
-| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações) | `/conta/avaliacoes` — "As minhas avaliações" (cliente): produtos por avaliar, criar, editar e apagar |
-| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões) | `/gestao/cupoes` — gestão de cupões (só gestor): lista, criar, ativar/desativar |
+| Membro | Nº | GitHub | Recurso (M1) | Ecrã na SPA (M2 · ponto 9) | Correção de desempenho (M3 · ponto 6) |
+|---|:---:|:---:|:---:|---|---|
+| **Dinis Soares Paiva** | `a22607559` | [`dinispaiva`](https://github.com/dinispaiva) | `Review` (Avaliações) | `/conta/avaliacoes` — "As minhas avaliações" (cliente) | Índice composto `("status", "-created_at")` em `Order` (`418 → 0` linhas filtradas, [`028f533`](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/028f533)) |
+| **Dário Soares** | `a22609978` | [`DFRSfx`](https://github.com/DFRSfx) | `Coupon` (Cupões) | `/gestao/cupoes` — gestão de cupões (só gestor) | Índice `-created_at` + `select_related("coupon")` + `Subquery` (`166 → 12.4 ms DB`, [`ee2e2b0`](https://github.com/DFRSfx/isla-dwfa-ecommerce/commit/ee2e2b0)) |
 
-Relatório do M2 (o que ficou de fora, correções ao M1, contribuições): [`docs/m2.md`](docs/m2.md).
+Relatório do M3: [`docs/m3.md`](docs/m3.md) e [`docs/relatorio.pdf`](docs/relatorio.pdf) · M2: [`docs/m2.md`](docs/m2.md) · Ficha 06: [`docs/ficha-06.md`](docs/ficha-06.md) · Trabalho de Investigação: ramo `research/final` (`docs/artigo-ti.pdf`).
 
 ---
 
@@ -113,7 +113,10 @@ Abrir **http://localhost** (porta 80 ocupada? `HTTP_PORT=8080` no `.env`).
 - **Uma só origem:** a SPA é construída com `VITE_API_URL=""` e chama a API em `http://localhost/api/...` através do Nginx, por isso não há CORS em produção.
 - **HTTPS:** as definições que o exigem (redirect, cookies `Secure`, HSTS) ficam ligadas por omissão e o `.env.example` desliga-as com `HTTPS_ENABLED=False`, porque o M2 corre em `http://localhost`.
 - **Parar e apagar os dados:** `docker compose -f compose.prod.yaml down -v`.
-- O CI repete estes passos em cada push (job **Docker (compose.prod)**): sobe a stack, faz o seed e testa a API, a SPA, o `try_files` e os estáticos através do Nginx.
+- **Ver logs estruturados (JSON) em produção:** `docker compose -f compose.prod.yaml logs -f backend` (cada pedido emite `request_id`, `method`, `view`, `status`, `duration_ms`, `db_queries`, `db_ms` e `user_id`, sem PII) e `docker compose -f compose.prod.yaml logs -f worker` (recibos e exportações assíncronas).
+- **Ver métricas Prometheus (rede interna, não exposto pelo Nginx):** `docker compose -f compose.prod.yaml exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/metrics').read().decode())" | grep shop_` (exibe `shop_orders_paid_total{has_coupon}` e histogramas de queries/latência).
+- **Correr os testes E2E Playwright contra produção local:** `cd frontend && npm run test:e2e`.
+- O CI repete estes passos em cada push (job **Docker (compose.prod)**): sobe a stack, faz o seed, valida smoke através do Nginx e corre os **3 testes Playwright E2E**.
 
 ---
 
@@ -174,5 +177,7 @@ Por bloco de trabalho: **o que nós decidimos**, **o que a IA gerou** e **como f
 | **M2 · ponto 2** · `types.ts`, `Product.attributes`, `Problem` no OpenAPI ([#12](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/12)) | Política de zero tipos da API escritos à mão e validação automática no CI | Aliases gerados, migração `0008`, verificação no CI (Claude Code) | Campo mudado na API → `vue-tsc` falha onde é usado; reposto → 0 erros |
 | **M2 · ecrã de Review** (Dinis) · `shop/filters.py`, `MinhasAvaliacoesView.vue`, moderação em `ProductView.vue`, testes ([#16](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/16)) | Decisão do filtro `?mine=true`, imutabilidade de `product` na edição, paginação, moderação por gestor, revisão e correções em par | Implementação do filtro, ecrã, testes pytest/Vitest, moderação e correções da review (Gemini / Antigravity) | `pytest`, `ruff`, `vue-tsc`, `lint`, Vitest (10 testes em `MinhasAvaliacoesView.spec.ts` + 2 de guard + 4 em `ProductView.spec.ts`) e `build`; CI verde |
 | **Documentação M2** · `docs/m2.md`, este README, `docs/decisions.md` ([#14](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/14)) | Revisão de conteúdo, preenchimento das contribuições e validação conjunta antes da assinatura | Rascunho e consolidação a partir dos PRs e do histórico (Claude Code / Gemini) | Todos os links de commits e PRs conferidos contra a `main` |
+| **M3 · Ficha 06 + UI assíncrona + Playwright** (Dário) · `core/logs.py`, `core/metrics.py`, `core/middleware.py`, `OrdersView.vue`, `GestaoCuponsView.spec.ts`, `playwright.config.ts`, `cliente-encomenda.spec.ts`, `docs/m3.md`, `docs/relatorio.pdf` ([#22](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/22), [#23](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/23), [#24](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/24)) | Escolha da Opção A (`django-prometheus`), otimização de `/orders/`, UX de progresso/retry na exportação `202` e escolha de Playwright E2E no CI | Implementação inicial dos ficheiros, testes Vitest/E2E, workflow CI e rascunho da documentação/PDF (Gemini / Antigravity) | `pytest` (160 testes em PostgreSQL 16), `EXPLAIN (ANALYZE, BUFFERS)`, `type-check`, `lint`, `vitest` (160 testes), `build` e CI verde nos 3 jobs incluindo Playwright real contra `compose.prod.yaml` |
+| **M3 · Ficha 06 + testes + E2E gestor** (Dinis) · migração `0012`, `test_performance.py`, `docs/ficha-06.md`, `MinhasAvaliacoesView.spec.ts`, `gestor-cupoes.spec.ts` ([#22](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/22), [#25](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/25), [#26](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/26)) | Otimização de `?status=pending`, validação `EXPLAIN`, desenho dos testes de recusa/retry em avaliações e do fluxo E2E do gestor | Apoio na geração dos testes Vitest e Playwright e revisão da documentação (Gemini / Antigravity) | Revisão de código em PRs (#23, #24, #25, #26), correção do seletor `Cupões de desconto` após review e CI verde em todos os jobs |
 
 Fora da `main`: o redesign visual do PR [#7](https://github.com/DFRSfx/isla-dwfa-ecommerce/pull/7) (gerado com Claude Code) foi fechado sem merge.

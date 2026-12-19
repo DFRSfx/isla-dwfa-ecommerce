@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Relatório Técnico — Projeto M3 · ISLA DWFA E-Commerce</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 15mm 15mm 16mm 15mm;
+    @bottom-left {
+      content: "DWFA · ISLA Gaia 2026/27 · Projeto M3";
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #666;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #666;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 9.2pt;
+    line-height: 1.38;
+    color: #1f2328;
+  }
+  header.doc-head {
+    border-bottom: 2px solid #1a1f36;
+    padding-bottom: 8pt;
+    margin-bottom: 12pt;
+  }
+  .kicker {
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.8pt;
+    color: #4a5568;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 18pt;
+    margin: 2pt 0 4pt 0;
+    color: #111827;
+    letter-spacing: -0.3pt;
+  }
+  .meta {
+    font-size: 8.5pt;
+    color: #4b5563;
+  }
+  h2 {
+    font-size: 11.5pt;
+    color: #111827;
+    border-bottom: 1px solid #d1d5db;
+    padding-bottom: 2pt;
+    margin: 12pt 0 6pt 0;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 9.6pt;
+    color: #1f2937;
+    margin: 7pt 0 3pt 0;
+    break-after: avoid;
+  }
+  p {
+    margin: 0 0 6pt 0;
+    text-align: justify;
+  }
+  ul {
+    margin: 3pt 0 6pt 0;
+    padding-left: 16pt;
+  }
+  li { margin-bottom: 2.5pt; }
+  code {
+    font-family: "Cascadia Code", "Courier New", monospace;
+    font-size: 8pt;
+    background: #f3f4f6;
+    padding: 0 2.5pt;
+    border-radius: 2pt;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6pt 0 8pt 0;
+    font-size: 8pt;
+    break-inside: avoid;
+  }
+  th, td {
+    border: 0.6pt solid #cbd5e1;
+    padding: 4pt 5pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .num { text-align: right; white-space: nowrap; }
+  .callout {
+    border-left: 3px solid #2563eb;
+    background: #eff6ff;
+    padding: 6pt 9pt;
+    margin: 7pt 0;
+    font-size: 8.5pt;
+    break-inside: avoid;
+  }
+  .arch-box {
+    margin: 7pt 0 9pt 0;
+    padding: 6pt;
+    border: 0.6pt solid #cbd5e1;
+    border-radius: 4pt;
+    background: #fafafa;
+    break-inside: avoid;
+  }
+  .caption {
+    font-size: 7.8pt;
+    color: #4b5563;
+    text-align: center;
+    margin-top: 3pt;
+  }
+  .decision-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8pt;
+    margin: 6pt 0;
+    break-inside: avoid;
+  }
+  .decision-card {
+    border: 0.6pt solid #d1d5db;
+    border-radius: 4pt;
+    padding: 6pt 8pt;
+    background: #fff;
+  }
+  .decision-card h4 {
+    margin: 0 0 3pt 0;
+    font-size: 8.8pt;
+    color: #111827;
+  }
+  .decision-card p {
+    margin: 0;
+    font-size: 8pt;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .page-break { break-before: page; }
+  .badge {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 700;
+    font-size: 7.5pt;
+    padding: 1pt 4pt;
+    border-radius: 3pt;
+  }
+</style>
+</head>
+<body>
+
+<header class="doc-head">
+  <div class="kicker">Mestrado em Engenharia Informática · ISLA Gaia · DWFA 2026/27</div>
+  <h1>Relatório Técnico — Projeto M3: O sistema em produção</h1>
+  <div class="meta">
+    <b>Grupo:</b> Dário Soares (a22609978 · <code>Coupon</code>) &amp; Dinis Soares Paiva (a22607559 · <code>Review</code>) &nbsp;|&nbsp;
+    <b>Repositório:</b> <code>github.com/DFRSfx/isla-dwfa-ecommerce</code> &nbsp;|&nbsp;
+    <b>Tag:</b> <code>m3</code> &nbsp;|&nbsp;
+    <b>Data:</b> 19/12/2026
+  </div>
+</header>
+
+<h2>1. O Problema e os Papéis</h2>
+<p>O <b>ISLA DWFA E-Commerce</b> é uma plataforma de comércio eletrónico construída em Django REST Framework (PostgreSQL 16), Celery/Redis e SPA Vue 3 + TypeScript em modo estrito. O objetivo do M3 é entregar o sistema pronto a operar em modo de produção local com um único comando (<code>docker compose -f compose.prod.yaml up --build -d --wait</code>), integrando o fluxo de negócio fechado do M1/M2, processamento assíncrono visível na interface, observabilidade mínima, otimizações de base de dados medidas em volume e testes ponta a ponta (E2E) no CI.</p>
+
+<p>O domínio modela 8 entidades (<code>Category</code>, <code>Product</code>, <code>Customer</code>, <code>Order</code>, <code>OrderItem</code>, <code>Payment</code>, <code>Review</code> e <code>Coupon</code>) e aplica controlo de acesso em duas camadas (<code>get_queryset</code> anti-IDOR devolvendo <code>404</code> e <code>has_object_permission</code> devolvendo <code>403</code>) para três papéis distintos:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:18%">Papel</th>
+      <th>Capacidades na API e na SPA</th>
+      <th style="width:28%">Salvaguardas Principais</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Anónimo</b></td>
+      <td>Consulta do catálogo público (<code>/categories/</code>, <code>/products/</code>, <code>/reviews/</code>), imagens WebP e documentação OpenAPI/Swagger.</td>
+      <td>Qualquer acesso a <code>/orders/</code>, <code>/coupons/</code> ou <code>/tasks/</code> devolve <code>401</code>.</td>
+    </tr>
+    <tr>
+      <td><b>Cliente</b></td>
+      <td>Login JWT com rotação/blacklist, carrinho e criação de encomenda com reserva atómica de stock, pagamento (<code>POST /pay/</code>) com recibo assíncrono, exportação de relatório (<code>202</code>) e gestão das suas avaliações em <code>/conta/avaliacoes</code>.</td>
+      <td>Encomendas/tarefas alheias devolvem <code>404</code>; compra verificada obrigatória e <code>product</code> imutável em <code>Review</code>; <code>/gestao/cupoes</code> bloqueado na SPA e na API (<code>403</code>).</td>
+    </tr>
+    <tr>
+      <td><b>Gestor</b> (<code>gestores</code>)</td>
+      <td>CRUD de produtos e upload seguro de imagens, visualização global e expedição de encomendas, moderação de avaliações e gestão completa de cupões em <code>/gestao/cupoes</code> (incluindo destaque único na barra da loja).</td>
+      <td><code>code</code> e <code>discount_percent</code> imutáveis após emissão; limite de utilizações e unicidade por cliente sob <code>select_for_update</code> (<code>409 Conflict</code>).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. Arquitetura em Produção</h2>
+<p>Em produção local (<code>compose.prod.yaml</code>), o sistema corre em cinco serviços isolados atrás de uma <b>única origem</b> (<code>http://localhost</code>). O Nginx serve os ficheiros estáticos da SPA (com fallback <code>try_files</code> para rotas Vue History), encaminha <code>/api/</code> e <code>/admin/</code> para o Gunicorn e serve <code>/static/</code> e <code>/media/</code> diretamente de volumes só de leitura. O endpoint <code>/metrics</code> existe apenas no backend interno e <b>não</b> é exposto pelo Nginx. As migrações e o <code>collectstatic</code> correm automaticamente no arranque do <code>backend</code> antes do <em>healthcheck</em> passar, garantindo que <code>worker</code> e <code>frontend</code> só arrancam quando a base de dados está pronta.</p>
+
+<div class="arch-box">
+  <svg viewBox="0 0 740 205" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <!-- Client / Playwright -->
+    <rect x="12" y="64" width="108" height="68" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+    <text x="66" y="86" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e40af">Browser / SPA</text>
+    <text x="66" y="100" text-anchor="middle" font-size="7.8" fill="#334155">Vue 3 + Pinia + TS</text>
+    <text x="66" y="114" text-anchor="middle" font-size="7.4" fill="#64748b">Playwright E2E (CI)</text>
+
+    <!-- Arrow Browser -> Nginx -->
+    <line x1="120" y1="98" x2="162" y2="98" stroke="#334155" stroke-width="1.4"/>
+    <polygon points="162,98 155,94 155,102" fill="#334155"/>
+    <text x="141" y="91" text-anchor="middle" font-size="7.2" fill="#334155">:80</text>
+
+    <!-- Nginx -->
+    <rect x="164" y="48" width="118" height="100" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.3"/>
+    <text x="223" y="69" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#9a3412">Nginx (frontend)</text>
+    <text x="223" y="84" text-anchor="middle" font-size="7.7" fill="#334155">try_files -&gt; index.html</text>
+    <text x="223" y="97" text-anchor="middle" font-size="7.7" fill="#334155">/api/, /admin/ -&gt; proxy</text>
+    <text x="223" y="110" text-anchor="middle" font-size="7.7" fill="#334155">/static/, /media/ (ro)</text>
+    <text x="223" y="128" text-anchor="middle" font-size="7.1" font-weight="bold" fill="#b91c1c">/metrics bloqueado</text>
+
+    <!-- Arrow Nginx -> Backend -->
+    <line x1="282" y1="84" x2="332" y2="84" stroke="#334155" stroke-width="1.4"/>
+    <polygon points="332,84 325,80 325,88" fill="#334155"/>
+    <text x="307" y="77" text-anchor="middle" font-size="7.2" fill="#334155">:8000</text>
+
+    <!-- Backend -->
+    <rect x="334" y="28" width="170" height="92" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.4"/>
+    <text x="419" y="47" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#166534">Backend (Gunicorn)</text>
+    <text x="419" y="61" text-anchor="middle" font-size="7.7" fill="#334155">Django 5.2 + DRF + JWT</text>
+    <text x="419" y="74" text-anchor="middle" font-size="7.5" fill="#334155">RequestLogMiddleware (JSON)</text>
+    <text x="419" y="87" text-anchor="middle" font-size="7.5" fill="#334155">RFC 9457 + AuditLog + CSP</text>
+    <text x="419" y="100" text-anchor="middle" font-size="7.4" fill="#166534">/metrics (interno) · /api/health/</text>
+
+    <!-- Worker -->
+    <rect x="334" y="138" width="170" height="52" rx="6" fill="#fefce8" stroke="#ca8a04" stroke-width="1.3"/>
+    <text x="419" y="157" text-anchor="middle" font-size="9.2" font-weight="bold" fill="#854d0e">Celery Worker</text>
+    <text x="419" y="170" text-anchor="middle" font-size="7.6" fill="#334155">send_order_receipt (idempotente)</text>
+    <text x="419" y="182" text-anchor="middle" font-size="7.6" fill="#334155">export_orders_report (PROGRESS)</text>
+
+    <!-- Arrows Backend/Worker -> Postgres & Redis -->
+    <line x1="504" y1="60" x2="564" y2="56" stroke="#334155" stroke-width="1.3"/>
+    <polygon points="564,56 557,52 557,60" fill="#334155"/>
+    <text x="534" y="51" text-anchor="middle" font-size="7" fill="#334155">SQL</text>
+
+    <line x1="504" y1="100" x2="564" y2="146" stroke="#334155" stroke-width="1.3"/>
+    <polygon points="564,146 561,139 556,145" fill="#334155"/>
+    <text x="538" y="118" text-anchor="middle" font-size="7" fill="#334155">on_commit</text>
+
+    <line x1="504" y1="164" x2="564" y2="164" stroke="#334155" stroke-width="1.3"/>
+    <polygon points="564,164 557,160 557,168" fill="#334155"/>
+
+    <line x1="504" y1="150" x2="564" y2="74" stroke="#64748b" stroke-width="1" stroke-dasharray="3,2"/>
+
+    <!-- Postgres -->
+    <rect x="566" y="28" width="160" height="60" rx="6" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.3"/>
+    <text x="646" y="50" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#5b21b6">PostgreSQL 16</text>
+    <text x="646" y="64" text-anchor="middle" font-size="7.6" fill="#334155">pgdata_prod volume</text>
+    <text x="646" y="77" text-anchor="middle" font-size="7.4" fill="#64748b">healthcheck: pg_isready</text>
+
+    <!-- Redis -->
+    <rect x="566" y="130" width="160" height="60" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.3"/>
+    <text x="646" y="152" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#991b1b">Redis 7</text>
+    <text x="646" y="166" text-anchor="middle" font-size="7.6" fill="#334155">Broker Celery + cache throttle</text>
+    <text x="646" y="179" text-anchor="middle" font-size="7.4" fill="#64748b">healthcheck: redis-cli ping</text>
+  </svg>
+  <div class="caption"><b>Fig. 1.</b> Arquitetura de produção local (<code>compose.prod.yaml</code>). Todos os serviços usam <em>healthchecks</em> e o Nginx isola <code>/metrics</code> na rede interna.</div>
+</div>
+
+<h2>3. Quatro Decisões que Mais Pesaram e o Seu Custo</h2>
+<div class="decision-grid">
+  <div class="decision-card">
+    <h4>1. Origem única atrás do Nginx + contrato OpenAPI estrito</h4>
+    <p>A SPA é compilada com <code>VITE_API_URL=""</code> e chama <code>/api/</code> na mesma origem, eliminando CORS em produção. O CI valida <code>serializers &rarr; schema.yaml &rarr; schema.d.ts &rarr; vue-tsc</code>.<br><b>Custo:</b> obriga a regenerar ambos os ficheiros sempre que um serializer muda e exige um job Docker dedicado no CI (~1m40s).</p>
+  </div>
+  <div class="decision-card">
+    <h4>2. Tarefas Celery lançadas em <code>transaction.on_commit</code></h4>
+    <p>O recibo (<code>send_order_receipt</code>) e o relatório (<code>export_orders_report</code>) correm fora do ciclo HTTP, com idempotência garantida por <code>select_for_update</code> + <code>receipt_sent_at</code> e isolamento por dono (<code>404</code> a tarefas alheias).<br><b>Custo:</b> dois serviços extras no compose (<code>redis</code> e <code>worker</code>) e gestão de <em>polling</em> e limpeza de timers em <code>OrdersView.vue</code>.</p>
+  </div>
+  <div class="decision-card">
+    <h4>3. Observabilidade mínima: Opção A (<code>django-prometheus</code>)</h4>
+    <p>Combinámos logs JSON estruturados sem PII (<code>RequestLogMiddleware</code> com <code>Server-Timing</code> e <code>X-Request-ID</code>) com métricas Prometheus em <code>/metrics</code> e o contador <code>shop_orders_paid_total{has_coupon}</code> incrementado apenas após commit.<br><b>Custo:</b> requer testes dedicados para garantir que rollbacks/<code>409</code> não inflam métricas; evitámos Grafana para manter menos código.</p>
+  </div>
+  <div class="decision-card">
+    <h4>4. Valorização via Playwright E2E no CI (zero código extra em prod)</h4>
+    <p>Seguindo a disciplina de «menos código para defender», escolhemos testes E2E em Chromium contra o <code>compose.prod.yaml</code> real no GitHub Actions (3 fluxos: compra+relatório, guarda de cliente e gestão de cupões).<br><b>Custo:</b> +~45 s no job Docker do CI e manutenção de seletores estáveis (ex.: labels exatas e títulos reais da SPA).</p>
+  </div>
+</div>
+
+<h2>4. Desempenho e Observabilidade (Ficha 06)</h2>
+<p>Para evitar otimizações às cegas sobre o seed pequeno, gerámos um volume realista em PostgreSQL 16 através de <code>python manage.py seed_big --orders 50000</code>: <b>50 037 encomendas</b> (2% <code>pending</code>, 70% <code>paid</code>, 20% <code>shipped</code>, 8% <code>cancelled</code>, ~30% com cupão, datas em 180 dias) e <b>100 072 linhas</b>. As medições usaram <code>scripts/measure.py</code> (3 pedidos de aquecimento + 30 medidos, papel <code>gestor</code>, leitura de <code>Server-Timing</code>).</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Elemento · Endpoint</th>
+      <th>Antes (medido em 50k)</th>
+      <th>Depois (mesma BD)</th>
+      <th>Ganho / Alteração</th>
+      <th>Evidência <code>EXPLAIN</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Dário Soares</b><br><code>GET /api/v1/orders/</code></td>
+      <td>5 queries<br>166,0 ms DB<br>215,5 ms cli (p95 253,6)</td>
+      <td>5 queries<br><b>12,4 ms DB</b><br>50,4 ms cli (p95 74,2)</td>
+      <td><b>&minus;92,5% DB (13&times;)</b><br>Índice <code>-created_at</code> + <code>select_related("coupon")</code> + <code>Subquery</code> correlacionada (<code>ee2e2b0</code>).</td>
+      <td><code>142,86 &rarr; 0,27 ms</code><br>(537&times; mais rápido; buffers <code>2075 &rarr; 124</code>).</td>
+    </tr>
+    <tr>
+      <td><b>Dinis Soares Paiva</b><br><code>GET /api/v1/orders/?status=pending</code></td>
+      <td>5 queries (14 na base)<br>8,5 ms DB (p95 10,7)<br>67,2 ms cli (p95 100,8)</td>
+      <td>5 queries<br><b>7,2 ms DB</b> (p95 8,6)<br>66,6 ms cli (p95 94,5)</td>
+      <td><b>&minus;15,3% DB (&minus;19,6% p95)</b><br>Índice composto <code>("status", "-created_at")</code> (<code>028f533</code>).</td>
+      <td><code>0,10 &rarr; 0,07 ms</code><br>Linhas filtradas: <code>418 &rarr; 0</code>; buffers <code>10 &rarr; 7</code>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Ambas as correções estão protegidas contra regressões N+1 em <code>shop/tests/test_performance.py</code> através de <code>django_assert_num_queries(3)</code> com 5 e 20 encomendas, juntamente com testes do cabeçalho <code>Server-Timing</code>, de <code>/metrics</code> e da garantia de que <code>shop_orders_paid_total</code> só incrementa após <code>transaction.on_commit</code> (um segundo pagamento que falha com <code>409</code> não altera o contador). A tabela completa de base dos 5 endpoints encontra-se em <code>docs/ficha-06.md</code>.</p>
+
+<div class="callout">
+  <b>Nota sobre o Trabalho de Investigação (WSGI vs. ASGI com LLM real):</b> as medições comparativas entre Django síncrono (Gunicorn <code>gthread</code>) e assíncrono (Uvicorn) sobre <code>POST /api/v1/products/{id}/summary/</code> não são repetidas neste relatório. Os scripts, dados brutos (campanha final controlada <code>final_ac</code>), figuras e análise encontram-se no ramo <code>research/final</code> do repositório (<code>docs/artigo-ti.pdf</code>, 7 páginas IEEE).
+</div>
+
+<h3>Verificação de Produção e CI</h3>
+<p>Em cada push e PR, o GitHub Actions executa três jobs independentes — todos <span class="badge">VERDES</span> na tag <code>m3</code>:</p>
+<ul>
+  <li><b>Backend (Django &amp; pytest):</b> <code>ruff check</code>/<code>format</code>, <code>makemigrations --check</code>, diff de <code>schema.yaml</code>, <code>check --deploy --settings=config.settings.prod</code> (<b>0 avisos</b> com <code>SECURE_SSL_REDIRECT=true</code>) e suite <code>pytest</code> completa (160 testes em PostgreSQL 16, incluindo concorrência com <code>select_for_update</code>).</li>
+  <li><b>Frontend (Vue 3, Pinia &amp; Vitest):</b> diff de <code>schema.d.ts</code>, <code>vue-tsc --build</code> (strict, zero <code>any</code>), <code>oxlint</code>/<code>eslint</code>, 24 ficheiros Vitest (160+ testes) e <code>vite build</code>.</li>
+  <li><b>Docker (compose.prod):</b> arranque limpo com <code>cp .env.example .env</code>, <code>up --build -d --wait</code>, <code>seed</code>, smoke através do Nginx e execução dos <b>3 testes E2E Playwright</b> (compra + relatório assíncrono <code>202</code>, guarda de cliente em <code>/gestao/cupoes</code> e gestão de cupões pelo gestor).</li>
+</ul>
+
+<h2>5. Limitações e Próximos Passos</h2>
+<ul>
+  <li><b>Deploy público com TLS/HTTPS real:</b> o sistema arranca em produção local sobre HTTP (<code>HTTPS_ENABLED=False</code> no <code>.env.example</code>). Em ambiente público bastaria colocar um proxy reverso com Let's Encrypt (ex.: Caddy/Traefik) e manter o valor seguro por omissão (<code>HTTPS_ENABLED=True</code>).</li>
+  <li><b>Observabilidade visual e alertas:</b> embora <code>/metrics</code> e logs JSON já estejam operacionais, não incluímos Prometheus/Grafana nem Sentry no compose para evitar complexidade desnecessária no M3. Seria o próximo passo natural em operação contínua.</li>
+  <li><b>Paginação por cursor e cache de catálogo:</b> em tabelas acima de centenas de milhares de linhas, o <code>COUNT(*)</code> e <code>OFFSET</code> tornam-se o próximo gargalo após a criação dos índices da Ficha 06.</li>
+  <li><b>Notificações em tempo real (SSE/WebSockets):</b> a exportação assíncrona usa <em>polling</em> simples a cada 400 ms em <code>OrdersView.vue</code>; para utilizadores com muitas tarefas simultâneas, Server-Sent Events reduziriam pedidos HTTP redundantes.</li>
+  <li><b>Envelopes de erro OpenAPI por operação:</b> o schema <code>Problem</code> (RFC 9457) está declarado e testado, mas ligá-lo explicitamente a cada resposta 4xx no <code>drf-spectacular</code> completaria a documentação do contrato.</li>
+</ul>
+
+<div style="margin-top:14pt; padding-top:8pt; border-top:0.8pt solid #d1d5db; font-size:8pt; color:#4b5563;">
+  <b>Referências no repositório:</b> <code>README.md</code> (execução, logs, <code>/metrics</code> e declaração de IA) · <code>docs/m3.md</code> (contribuições assinadas e correções ao M2) · <code>docs/decisions.md</code> (registo de decisões) · <code>docs/ficha-06.md</code> (medições em 50k encomendas e <code>EXPLAIN</code>) · ramo <code>research/final</code>: <code>docs/artigo-ti.pdf</code> (estudo WSGI vs. ASGI).
+</div>
+
+</body>
+</html>
