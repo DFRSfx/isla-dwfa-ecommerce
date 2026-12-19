@@ -53,6 +53,8 @@ def docker_stats(results_dir: Path, label: str, t0: datetime, t1: datetime) -> d
         for r in csv.DictReader(fh):
             ts = datetime.fromisoformat(r["ts"])
             if t0 <= ts <= t1:
+                if r["cpu_pct"] in ("", "--"):
+                    continue
                 per.setdefault(r["container"], []).append((float(r["cpu_pct"]), mib(r["mem"])))
     for name, samples in per.items():
         svc = re.sub(r"^dwfa-research-|-\d+$", "", name)  # ex. app-sync, ollama, db
