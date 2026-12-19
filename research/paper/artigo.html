@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Django Síncrono (WSGI) vs. Assíncrono (ASGI) sob Inferência LLM Real</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 19mm 16mm 21mm 16mm;
+    @bottom-center {
+      content: counter(page);
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 9pt;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Times New Roman", Times, Georgia, serif;
+    font-size: 10pt;
+    line-height: 1.32;
+    color: #111;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .title-block {
+    text-align: center;
+    margin-bottom: 10pt;
+    border-bottom: 0.75pt solid #ccc;
+    padding-bottom: 8pt;
+  }
+  .paper-title {
+    font-size: 16.5pt;
+    font-weight: 700;
+    line-height: 1.15;
+    margin: 0 0 6pt 0;
+  }
+  .authors {
+    display: flex;
+    justify-content: center;
+    gap: 36pt;
+    margin-top: 6pt;
+    font-size: 9.2pt;
+  }
+  .author-name { font-weight: 700; font-size: 9.8pt; }
+  .author-affil { font-style: italic; font-size: 8.3pt; color: #333; }
+  .author-email { font-family: "Courier New", monospace; font-size: 7.7pt; color: #333; }
+
+  .columns {
+    column-count: 2;
+    column-gap: 7mm;
+    column-fill: balance;
+  }
+  .figure-wide img {
+    width: 82%;
+    height: auto;
+    border: 0.4pt solid #ddd;
+  }
+  .abstract {
+    font-size: 8.5pt;
+    line-height: 1.22;
+    margin-bottom: 8pt;
+  }
+  .abstract b.label {
+    font-style: italic;
+    font-weight: 700;
+  }
+  .keywords {
+    font-size: 8.3pt;
+    margin: 4pt 0 10pt 0;
+  }
+  h2 {
+    font-size: 9.6pt;
+    text-transform: uppercase;
+    letter-spacing: 0.35pt;
+    text-align: center;
+    margin: 10pt 0 4pt 0;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 9pt;
+    font-style: italic;
+    font-weight: 700;
+    margin: 6pt 0 2.5pt 0;
+    break-after: avoid;
+  }
+  p {
+    margin: 0 0 4.8pt 0;
+    text-indent: 1em;
+  }
+  p.noindent, .abstract p { text-indent: 0; }
+  ul, ol {
+    margin: 3pt 0 5pt 0;
+    padding-left: 14pt;
+  }
+  li { margin-bottom: 2pt; }
+  code {
+    font-family: "Courier New", monospace;
+    font-size: 7.8pt;
+    background: #f4f4f4;
+    padding: 0 2pt;
+  }
+  .eq {
+    text-align: center;
+    margin: 5pt 0;
+    font-size: 9pt;
+    break-inside: avoid;
+  }
+  .figure, .table-wrap {
+    margin: 7pt 0 8pt 0;
+    break-inside: avoid;
+    text-align: center;
+  }
+  .figure img {
+    width: 100%;
+    height: auto;
+    border: 0.4pt solid #ddd;
+  }
+  .fig-caption, .tab-caption {
+    font-size: 7.8pt;
+    line-height: 1.18;
+    margin-top: 3pt;
+    text-align: left;
+    color: #222;
+  }
+  .tab-caption {
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.25pt;
+    margin-bottom: 3pt;
+    font-weight: 700;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.2pt;
+    line-height: 1.15;
+    margin: 0 auto;
+  }
+  th, td {
+    border-top: 0.5pt solid #333;
+    border-bottom: 0.5pt solid #333;
+    padding: 2.2pt 2.4pt;
+    text-align: right;
+    white-space: nowrap;
+  }
+  th:first-child, td:first-child, th.left, td.left { text-align: left; }
+  th {
+    background: #f0f0f0;
+    font-weight: 700;
+    border-top: 1pt solid #111;
+    border-bottom: 0.8pt solid #111;
+  }
+  tr.last-row td { border-bottom: 1pt solid #111; }
+  tr.highlight td { background: #eef4fa; font-weight: 700; }
+  .span-all {
+    column-span: all;
+    margin: 7pt 0 8pt 0;
+    break-inside: avoid;
+  }
+  .refs {
+    font-size: 7.6pt;
+    line-height: 1.18;
+    text-align: left;
+  }
+  .refs p {
+    text-indent: -14pt;
+    padding-left: 14pt;
+    margin-bottom: 2.8pt;
+  }
+  .note-box {
+    border: 0.6pt solid #888;
+    background: #f9f9f9;
+    padding: 5pt 6pt;
+    font-size: 8pt;
+    line-height: 1.2;
+    margin: 6pt 0;
+    break-inside: avoid;
+  }
+  pre {
+    background: #f6f6f6;
+    border: 0.5pt solid #ccc;
+    padding: 5pt 6pt;
+    font-family: "Courier New", monospace;
+    font-size: 7.4pt;
+    line-height: 1.22;
+    overflow: hidden;
+    text-align: left;
+    margin: 4pt 0 6pt 0;
+    break-inside: avoid;
+  }
+  svg.arch {
+    width: 100%;
+    max-width: 175mm;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+</style>
+</head>
+<body>
+
+<div class="title-block">
+  <div class="paper-title">Django Síncrono (WSGI) vs. Assíncrono (ASGI) sob Inferência de um LLM Real:<br>Avaliação Experimental em Modelo Aberto com Isolamento por vCPU</div>
+  <div class="authors">
+    <div>
+      <div class="author-name">Dário Soares</div>
+      <div class="author-affil">Mestrado em Engenharia Informática · ISLA Gaia</div>
+      <div class="author-email">a22609978 · github.com/DFRSfx</div>
+    </div>
+    <div>
+      <div class="author-name">Dinis Soares Paiva</div>
+      <div class="author-affil">Mestrado em Engenharia Informática · ISLA Gaia</div>
+      <div class="author-email">a22607559 · github.com/dinispaiva</div>
+    </div>
+  </div>
+</div>
+
+<div class="columns">
+
+<div class="abstract">
+  <p><b class="label">Resumo—</b> A integração de Modelos de Linguagem de Grande Escala (LLMs) em aplicações web Django introduz operações de entrada/saída (I/O) com latências na ordem das centenas de milissegundos a vários segundos. Este artigo avalia empiricamente o mesmo endpoint real de uma aplicação de comércio eletrónico (<code>POST /api/v1/products/{id}/summary/</code>) executado sob duas pilhas de servidor: Django síncrono em WSGI (Gunicorn <code>gthread</code>, 2 <em>workers</em> × 4 <em>threads</em>) e Django assíncrono em ASGI (Uvicorn, 2 <em>workers</em>). As experiências decorrem em contentores Docker isolados com fixação de vCPUs (<code>cpuset</code>), PostgreSQL 16, Nginx e um LLM real local (<code>llama3.2:1b</code> via Ollama na GPU, <code>OLLAMA_NUM_PARALLEL=16</code>), sob carga em modelo aberto (<code>k6</code> <code>constant-arrival-rate</code>) entre 2 e 20 pedidos/s (<em>N</em> = 3, 36 execuções, clock GPU bloqueado em 2545–2550 MHz). Os resultados mostram que, até 5 pedidos/s, ambas as variantes sustentam 100% da carga. A partir de 8 pedidos/s, a fila do <em>pool</em> de <em>threads</em> síncrono começa a degradar a sobrecarga interna (p95 de latência acrescentada: 523 ms vs. 63 ms). A 12 pedidos/s ocorre a inversão nítida: a variante ASGI sustenta 12,01 ± 0,01 ped./s (0% falhas, 62 ms de sobrecarga p95), enquanto a WSGI cai para 11,47 ± 0,17 ped./s (4,5% descartados, 7356 ms de sobrecarga p95 — 118× superior), convergindo exatamente com a previsão da Lei de Little (<em>L</em>/<em>W</em> ≈ 11,4 ped./s). A 20 pedidos/s, a pilha assíncrona entrega 4,1× mais débito (14,69 vs. 3,59 ped./s) mantendo a sobrecarga do Django em 67 ms, transferindo o gargalo exclusivamente para o motor de inferência.</p>
+</div>
+<div class="keywords"><b><i>Palavras-chave—</i></b> Django, WSGI, ASGI, Gunicorn, Uvicorn, LLM, Ollama, concorrência I/O-bound, benchmarking em modelo aberto, Lei de Little.</div>
+
+<h2>I. Introdução</h2>
+<p class="noindent">As aplicações web modernas em Python recorrem tradicionalmente à interface síncrona WSGI (<em>Web Server Gateway Interface</em>), na qual cada pedido ocupa uma <em>thread</em> ou processo desde a receção até ao envio da resposta [1]. Esse modelo funciona bem quando os pedidos terminam em poucos milissegundos. Contudo, funcionalidades baseadas em LLMs — como geração de resumos de produtos, recomendações ou classificação semântica — produzem esperas de I/O entre 0,3 s e vários segundos por pedido. Durante esse intervalo, uma <em>thread</em> síncrona permanece ociosa à espera da resposta HTTP do servidor de inferência, esgotando rapidamente a capacidade de concorrência do servidor aplicacional.</p>
+<p>A interface ASGI (<em>Asynchronous Server Gateway Interface</em>) e o suporte nativo a vistas <code>async def</code> no Django permitem que um único <em>event loop</em> suspenda pedidos à espera de I/O e processe outros concorrentemente [2], [3]. Apesar da expectativa teórica favorável ao modo assíncrono, na prática o ganho real depende de múltiplos fatores: existência de <em>middleware</em> síncrono bloqueante, acesso síncrono ao ORM, custo adicional de serialização/troca de contexto e, criticamente, a capacidade de paralelismo do próprio serviço a montante (o LLM).</p>
+<p>Neste trabalho investigamos uma pergunta concreta e mensurável sobre o nosso próprio projeto de comércio eletrónico (DWFA 2026/27, ISLA Gaia):</p>
+<div class="note-box">
+  <b>Pergunta de Investigação (PI):</b> Para o endpoint <code>POST /api/v1/products/{id}/summary/</code> apoiado num LLM real local (<code>llama3.2:1b</code> em GPU com <code>OLLAMA_NUM_PARALLEL=16</code>), a partir de que taxa de chegada em modelo aberto a variante Django assíncrona (ASGI/Uvicorn) supera a variante síncrona (WSGI/Gunicorn <code>gthread</code>) em débito sustentado e sobrecarga interna (<code>added_latency_ms</code>), e até que ponto o motor de inferência limita ambas as pilhas?
+</div>
+<p>As contribuições deste artigo são: (1) uma implementação paritária de duas variantes sobre o mesmo código de produção, isoladas por variável de ambiente e validadas por 11 testes funcionais; (2) um protocolo reprodutível de um só comando (<code>research/setup.py</code>) com isolamento de vCPUs, pré-carregamento explícito do modelo em GPU e medição simultânea de <code>k6</code>, <code>docker stats</code> e <code>nvidia-smi</code>; (3) a deteção empírica de uma variável de confusão de estado de energia da GPU (<em>power-state confound</em>: 1233 MHz vs. 2550 MHz) numa campanha preliminar de 42 execuções e a sua eliminação numa campanha final controlada de 36 execuções; e (4) uma validação quantitativa através da Lei de Little [5].</p>
+
+<h2>II. Trabalhos Relacionados e Fundamentação</h2>
+<p class="noindent">A diferença entre modelos baseados em <em>threads</em> e modelos baseados em eventos para servidores de rede remonta ao problema C10K e à comparação clássica entre arquiteturas síncronas e orientadas a eventos [4]. Em Python, a especificação PEP 3333 (WSGI) [1] define um contrato estritamente síncrono, enquanto a ASGI [2] introduz corrotinas <code>asyncio</code> para permitir multiplexagem cooperativa de conexões e operações de I/O não bloqueantes.</p>
+<p>Do ponto de vista da teoria das filas, a relação fundamental entre concorrência média (<em>L</em>), taxa de chegada sustentada (<em>&lambda;</em>) e tempo médio de permanência no sistema (<em>W</em>) é dada pela <b>Lei de Little</b> [5]:</p>
+<div class="eq"><i>L</i> = <i>&lambda;</i> &times; <i>W</i> &nbsp;&nbsp;&rArr;&nbsp;&nbsp; <i>&lambda;</i><sub>max</sub> = <i>L</i> / <i>W</i> &nbsp;&nbsp;&nbsp;&nbsp; (1)</div>
+<p class="noindent">Num servidor WSGI com <em>L</em><sub>sync</sub> = 2 &times; 4 = 8 <em>slots</em> síncronos, se o tempo médio de resposta do LLM sob carga moderada for <em>W</em> &approx; 0,70 s, o teto teórico de débito sem formação de fila infinita é <em>&lambda;</em><sub>max</sub> &approx; 8 / 0,70 &approx; <b>11,4 ped./s</b>. Acima dessa taxa, novos pedidos aguardam fora do servidor HTTP até expirarem por <em>timeout</em> do cliente, mesmo que o CPU do servidor aplicacional esteja maioritariamente ocioso. Pelo contrário, num servidor ASGI com <code>httpx.AsyncClient</code>, o limite de pedidos em voo deixa de ser o número de <em>threads</em> do servidor web, deslocando o estrangulamento para o recurso seguinte — neste caso, o <em>pool</em> de processamento paralelo do Ollama.</p>
+<p>Relativamente à metodologia de avaliação de desempenho, Schroeder et al. [6] demonstram que geradores de carga em <em>modelo fechado</em> (número fixo de clientes virtuais que esperam pela resposta antes de emitir o pedido seguinte) mascaram o colapso da latência sob saturação (<em>coordinated omission</em>). Por isso, este estudo adota estritamente um <b>modelo aberto</b> (<code>constant-arrival-rate</code> no <code>k6</code>) [7], no qual os pedidos chegam a uma taxa constante independente do tempo de resposta do sistema.</p>
+
+<h2>III. Implementação e Evolução do Rascunho</h2>
+<p class="noindent">O estudo reutiliza diretamente o backend de produção do projeto <code>isla-dwfa-ecommerce</code>, sem benchmarks sintéticos desconectados. O endpoint avaliado, <code>POST /api/v1/products/{id}/summary/</code>, lê um produto ativo no PostgreSQL 16 (conjunto de 1000 produtos semeados de forma determinística), constrói um <em>prompt</em> fixo (<code>max_tokens=60</code>, <code>temperature=0</code>, <code>seed=42</code>) em <code>shop/summary.py</code> e invoca o Ollama na API compatível com OpenAI (<code>/v1/chat/completions</code>) com <em>timeout</em> de 10 s.</p>
+<p>Em <code>shop/views_summary.py</code> existem duas vistas semanticamente idênticas, selecionadas por <code>SUMMARY_MODE</code>:</p>
+<ul>
+  <li><b><code>sync</code> (WSGI / Gunicorn <code>gthread</code>):</b> vista <code>def</code> que consulta o ORM sincronamente e efetua a chamada HTTP ao Ollama com <code>httpx.Client</code> síncrono (bloqueando a <em>thread</em> durante toda a inferência).</li>
+  <li><b><code>async</code> (ASGI / Uvicorn):</b> vista <code>async def</code> que usa o ORM assíncrono do Django (<code>aget</code>) e um <code>httpx.AsyncClient</code> partilhado (libertando o <em>event loop</em> durante a espera de rede).</li>
+</ul>
+<p>Ambas as variantes são validadas por 11 testes automatizados em <code>shop/tests/test_summary.py</code> que verificam paridade exata nos códigos <code>200</code>, <code>404</code>, <code>502</code>, <code>504</code> e <code>405</code> com um servidor LLM simulado.</p>
+<div class="span-all" style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;">
+  <pre><b># shop/views_summary.py — variante sync (WSGI)</b>
+def summary_sync(request, pk: int):
+    product = Product.objects.filter(
+        pk=pk, is_active=True
+    ).first()
+    if product is None:
+        return JsonResponse({"detail": "Not found"}, status=404)
+    t0 = time.perf_counter()
+    with httpx.Client(timeout=LLM_TIMEOUT_S) as client:
+        resp = client.post(url, json=payload(product))
+    llm_ms = (time.perf_counter() - t0) * 1000
+    r = JsonResponse(parse_response(resp))
+    r["X-LLM-Ms"] = f"{llm_ms:.2f}"
+    return r</pre>
+  <pre><b># shop/views_summary.py — variante async (ASGI)</b>
+async def summary_async(request, pk: int):
+    product = await Product.objects.filter(
+        pk=pk, is_active=True
+    ).afirst()
+    if product is None:
+        return JsonResponse({"detail": "Not found"}, status=404)
+    t0 = time.perf_counter()
+    resp = await get_async_client().post(
+        url, json=payload(product)
+    )
+    llm_ms = (time.perf_counter() - t0) * 1000
+    r = JsonResponse(parse_response(resp))
+    r["X-LLM-Ms"] = f"{llm_ms:.2f}"
+    return r</pre>
+</div>
+<h3>Ajustes realizados após o feedback do rascunho</h3>
+<p class="noindent">O rascunho preliminar (classificação 16,8/20) avaliou apenas a variante <code>sync</code> com <code>OLLAMA_NUM_PARALLEL=4</code> e Gunicorn <code>5&times;8</code>, onde o LLM limitava prematuramente ambas as variantes. Seguindo as três recomendações do docente para a entrega final: (1) executámos a matriz completa numa única sessão com pré-carregamento explícito do modelo na GPU (<code>preload_model</code> em <code>research/run.py</code>) e múltiplas repetições de 8 ped./s sem arranque a frio; (2) fixámos <code>OLLAMA_NUM_PARALLEL=16</code> e equilibrámos os <em>workers</em> (<code>2&times;4</code> <code>sync</code> vs. <code>2</code> <code>async</code>) para expor a diferença real entre WSGI e ASGI; e (3) consolidámos toda a preparação num único comando (<code>research/setup.py</code>) e adicionámos o registo detalhado <code>docs/registo-ia.md</code> citado na declaração de IA.</p>
+
+<div class="span-all figure">
+  <svg class="arch" viewBox="0 0 760 155" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif">
+    <rect x="2" y="2" width="756" height="151" rx="6" fill="#fafafa" stroke="#bdbdbd" stroke-width="1"/>
+    <text x="380" y="18" text-anchor="middle" font-size="10" font-weight="bold" fill="#222">Arquitetura Experimental Isolada (Docker Compose · WSL2 20 vCPUs · vCPUs 0–1 reservadas para SO/WSL)</text>
+
+    <!-- k6 -->
+    <rect x="18" y="42" width="120" height="74" rx="5" fill="#e8f0fe" stroke="#3367d6" stroke-width="1.3"/>
+    <text x="78" y="62" text-anchor="middle" font-size="10" font-weight="bold" fill="#174ea6">k6 Load Generator</text>
+    <text x="78" y="76" text-anchor="middle" font-size="8.2" fill="#333">constant-arrival-rate</text>
+    <text x="78" y="88" text-anchor="middle" font-size="8" fill="#333">cpuset: 14–19 (6 vCPUs)</text>
+    <text x="78" y="100" text-anchor="middle" font-size="8" fill="#555">RAM limit: 2 GiB</text>
+
+    <!-- arrow 1 -->
+    <line x1="138" y1="79" x2="178" y2="79" stroke="#333" stroke-width="1.4"/>
+    <polygon points="178,79 171,75 171,83" fill="#333"/>
+    <text x="158" y="72" text-anchor="middle" font-size="7.5" fill="#333">HTTP</text>
+
+    <!-- Nginx -->
+    <rect x="180" y="42" width="112" height="74" rx="5" fill="#fef7e0" stroke="#e37400" stroke-width="1.3"/>
+    <text x="236" y="62" text-anchor="middle" font-size="10" font-weight="bold" fill="#b06000">Nginx 1.27</text>
+    <text x="236" y="76" text-anchor="middle" font-size="8.2" fill="#333">reverse proxy :80</text>
+    <text x="236" y="88" text-anchor="middle" font-size="8" fill="#333">cpuset: 6 (1 vCPU)</text>
+    <text x="236" y="100" text-anchor="middle" font-size="8" fill="#555">RAM limit: 256 MiB</text>
+
+    <!-- arrow 2 -->
+    <line x1="292" y1="79" x2="332" y2="79" stroke="#333" stroke-width="1.4"/>
+    <polygon points="332,79 325,75 325,83" fill="#333"/>
+    <text x="312" y="72" text-anchor="middle" font-size="7.5" fill="#333">:8000</text>
+
+    <!-- App -->
+    <rect x="334" y="34" width="168" height="90" rx="5" fill="#e6f4ea" stroke="#137333" stroke-width="1.4"/>
+    <text x="418" y="52" text-anchor="middle" font-size="10" font-weight="bold" fill="#137333">Django 5.2 (1 variante/vez)</text>
+    <rect x="344" y="59" width="148" height="22" rx="3" fill="#fff" stroke="#137333" stroke-width="0.7"/>
+    <text x="418" y="73" text-anchor="middle" font-size="7.8" fill="#222">sync: Gunicorn gthread (2×4 = 8)</text>
+    <rect x="344" y="85" width="148" height="22" rx="3" fill="#fff" stroke="#137333" stroke-width="0.7"/>
+    <text x="418" y="99" text-anchor="middle" font-size="7.8" fill="#222">async: Uvicorn ASGI (2 workers)</text>
+    <text x="418" y="119" text-anchor="middle" font-size="7.8" fill="#333">cpuset: 2–3 (2 vCPUs) · RAM: 1 GiB</text>
+
+    <!-- arrows to DB and Ollama -->
+    <line x1="502" y1="60" x2="554" y2="54" stroke="#333" stroke-width="1.3"/>
+    <polygon points="554,54 546,51 547,59" fill="#333"/>
+    <text x="528" y="50" text-anchor="middle" font-size="7.2" fill="#333">SQL</text>
+
+    <line x1="502" y1="98" x2="554" y2="106" stroke="#333" stroke-width="1.3"/>
+    <polygon points="554,106 547,101 546,109" fill="#333"/>
+    <text x="528" y="114" text-anchor="middle" font-size="7.2" fill="#333">httpx</text>
+
+    <!-- DB -->
+    <rect x="556" y="29" width="184" height="44" rx="5" fill="#f3e8fd" stroke="#7627bb" stroke-width="1.3"/>
+    <text x="648" y="47" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#5e17eb">PostgreSQL 16 (1000 produtos)</text>
+    <text x="648" y="61" text-anchor="middle" font-size="7.9" fill="#333">cpuset: 4–5 (2 vCPUs) · RAM: 2 GiB</text>
+
+    <!-- Ollama -->
+    <rect x="556" y="83" width="184" height="48" rx="5" fill="#fce8e6" stroke="#c5221f" stroke-width="1.3"/>
+    <text x="648" y="100" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#a50e0e">Ollama · llama3.2:1b (100% GPU)</text>
+    <text x="648" y="113" text-anchor="middle" font-size="7.8" fill="#333">OLLAMA_NUM_PARALLEL=16 · KEEP_ALIVE=-1</text>
+    <text x="648" y="124" text-anchor="middle" font-size="7.7" fill="#555">cpuset: 8–13 · RTX 4070 Laptop (8 GiB)</text>
+
+    <!-- Footer telemetry -->
+    <text x="380" y="144" text-anchor="middle" font-size="8" fill="#555">Telemetria contínua (1 Hz): docker stats (CPU/RAM por serviço) + nvidia-smi (utilização, VRAM, temp., clock SM) + header X-LLM-Ms</text>
+  </svg>
+  <div class="fig-caption"><b>Fig. 1.</b> Topologia do ambiente experimental em Docker Compose (<code>research/compose.yaml</code>). Todos os serviços possuem limites explícitos de CPU e memória e partição de vCPUs (<code>cpuset</code>) para minimizar interferência dentro da VM WSL2.</div>
+</div>
+
+<h2>IV. Metodologia e Reprodutibilidade</h2>
+<h3>A. Ambiente de Hardware e Software</h3>
+<p class="noindent">Todas as experiências decorreram numa máquina dedicada GIGABYTE AORUS 16X 9SG equipada com Intel Core i7-13650HX, GPU NVIDIA GeForce RTX 4070 Laptop (8188 MiB VRAM), Windows 11 com WSL2 e Docker Desktop. A Tabela I sintetiza o ambiente completo fixado entre campanhas para assegurar comparabilidade rigorosa e reprodutibilidade.</p>
+<div class="table-wrap">
+  <div class="tab-caption">Tabela I &mdash; Especificação do Ambiente Fixado</div>
+  <table>
+    <thead>
+      <tr><th class="left">Componente</th><th class="left">Configuração / Versão</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="left">Hardware Host</td><td class="left">i7-13650HX (14C/20T), 31,7 GB RAM</td></tr>
+      <tr><td class="left">GPU</td><td class="left">RTX 4070 Laptop (8188 MiB VRAM)</td></tr>
+      <tr><td class="left">Virtualização</td><td class="left">Windows 11 + WSL2 (20 vCPUs, 15,5 GiB)</td></tr>
+      <tr><td class="left">Container Engine</td><td class="left">Docker Desktop / Engine 29.8.2</td></tr>
+      <tr><td class="left">Runtime / Web</td><td class="left">Python 3.13, Django 5.2.18, httpx 0.28.1</td></tr>
+      <tr><td class="left">Servidores App</td><td class="left">Gunicorn 27.0.1 (gthread 2&times;4) / Uvicorn 0.54.0 (2)</td></tr>
+      <tr><td class="left">Base de Dados</td><td class="left">PostgreSQL 16.16, psycopg 3.3.6 (1000 produtos)</td></tr>
+      <tr><td class="left">Proxy / Carga</td><td class="left">Nginx 1.27.5 / k6 2.4.0 (modelo aberto)</td></tr>
+      <tr class="last-row"><td class="left">Inferência LLM</td><td class="left">Ollama 0.40.16, llama3.2:1b (100% GPU, P=16)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>B. Desenho Experimental e Métricas</h3>
+<p class="noindent">A campanha final (<code>research/results/final_ac/</code>) avalia 2 variantes (<code>sync</code>, <code>async</code>) &times; 6 taxas oferecidas (2, 5, 8, 12, 15 e 20 ped./s) &times; 3 repetições (<b>36 execuções</b>), numa <b>única sessão contínua</b> ligada à corrente elétrica (AC), com ordem aleatorizada por repetição (<code>seed=71076632</code>). Cada execução tem 20 s de aquecimento (descartados), 60 s de medição e 20 s de repouso para drenagem da fila do LLM. Antes da primeira execução, <code>research/run.py</code> envia um pedido de pré-carregamento ao Ollama e mantém o modelo em VRAM com <code>OLLAMA_KEEP_ALIVE=-1</code>.</p>
+<p>Decompomos cada pedido em duas componentes ortogonais usando o cabeçalho HTTP <code>X-LLM-Ms</code> emitido pela vista Django:</p>
+<ul>
+  <li><b><code>upstream_ms</code> (LLM):</b> tempo gasto na chamada HTTP ao Ollama (inclui fila interna do motor de inferência).</li>
+  <li><b><code>added_latency_ms</code> (Django):</b> diferença entre a duração total vista pelo <code>k6</code> e <code>upstream_ms</code> — isola a sobrecarga pura de encaminhamento, fila do servidor WSGI/ASGI, ORM e serialização.</li>
+  <li><b>Critério de nível sustentado:</b> uma repetição é considerada sustentada se <code>fail_pct &lt; 1%</code> e <code>dropped_pct &lt; 1%</code> (regras do protocolo).</li>
+</ul>
+
+<h3>C. Reprodução em Um Só Comando</h3>
+<p class="noindent">Todos os scripts, JSONs brutos do <code>k6</code>, CSVs de telemetria (<code>docker stats</code> e <code>nvidia-smi</code>) e gráficos residem no ramo <code>research/final</code> do repositório. Um avaliador reproduz o ambiente e os resultados com:</p>
+<p class="noindent"><code>python research/setup.py</code><br>
+<code>python research/run.py --variants sync async --rates 2 5 8 12 15 20 --reps 3 --model llama3.2:1b --parallel 16 --warmup 20s --duration 60s --tag ac --results-dir final_ac</code><br>
+<code>python research/collect.py --results-dir final_ac</code><br>
+<code>uv run --group research python research/plot.py --results-dir final_ac</code></p>
+
+<h2>V. Resultados Experimentais</h2>
+<p class="noindent">A campanha <code>final_ac</code> completou 36/36 execuções com <code>exit_code=0</code> e estabilidade térmica e de frequência excecional: o <em>clock</em> SM da GPU manteve-se entre <b>2545 MHz e 2550 MHz</b> (mediana 2550 MHz), a temperatura entre 64,9 °C e 69,1 °C e a VRAM alocada em ~4,7 GiB ao longo de toda a sessão. A Tabela II resume as médias (e desvios-padrão no débito) das 3 repetições por célula.</p>
+
+<div class="span-all table-wrap">
+  <div class="tab-caption">Tabela II &mdash; Resultados Agregados da Campanha Final Controlada (<code>final_ac</code>, <code>OLLAMA_NUM_PARALLEL=16</code>, <em>N</em> = 3, GPU 2545–2550 MHz)</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="left">Variante</th>
+        <th>Taxa (r/s)</th>
+        <th>Débito (r/s)</th>
+        <th>Falhas (%)</th>
+        <th>Drops (%)</th>
+        <th>p50 (ms)</th>
+        <th>p95 (ms)</th>
+        <th>Django p50</th>
+        <th>Django p95</th>
+        <th>LLM p95</th>
+        <th>CPU App</th>
+        <th>RAM App</th>
+        <th>Sust.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>async</td><td>2</td><td>2,01 &plusmn; 0,01</td><td>0,0</td><td>0,0</td><td>314</td><td>395</td><td>13</td><td>16</td><td>381</td><td>3,0%</td><td>185 MiB</td><td>3/3</td></tr>
+      <tr><td>sync</td><td>2</td><td>2,01 &plusmn; 0,01</td><td>0,0</td><td>0,0</td><td>308</td><td>386</td><td>10</td><td>12</td><td>376</td><td>1,4%</td><td>161 MiB</td><td>3/3</td></tr>
+      <tr><td>async</td><td>5</td><td>5,02 &plusmn; 0,00</td><td>0,0</td><td>0,0</td><td>495</td><td>1 018</td><td>18</td><td>59</td><td>999</td><td>8,3%</td><td>194 MiB</td><td>3/3</td></tr>
+      <tr><td>sync</td><td>5</td><td>5,02 &plusmn; 0,00</td><td>0,0</td><td>0,0</td><td>488</td><td>768</td><td>12</td><td>75</td><td>703</td><td>4,3%</td><td>160 MiB</td><td>3/3</td></tr>
+      <tr><td>async</td><td>8</td><td>8,00 &plusmn; 0,00</td><td>0,0</td><td>0,0</td><td>799</td><td>1 016</td><td>20</td><td>63</td><td>988</td><td>14,1%</td><td>177 MiB</td><td>3/3</td></tr>
+      <tr><td>sync</td><td>8</td><td>8,01 &plusmn; 0,01</td><td>0,0</td><td>0,0</td><td>786</td><td>1 244</td><td>17</td><td><b>523</b></td><td>930</td><td>7,5%</td><td>162 MiB</td><td>3/3</td></tr>
+      <tr class="highlight"><td>async</td><td>12</td><td>12,01 &plusmn; 0,01</td><td>0,0</td><td>0,0</td><td>1 255</td><td>1 519</td><td>21</td><td>62</td><td>1 496</td><td>21,0%</td><td>189 MiB</td><td>3/3</td></tr>
+      <tr><td>sync</td><td>12</td><td>11,47 &plusmn; 0,17</td><td>0,0</td><td>4,5</td><td>5 380</td><td>8 048</td><td>4 670</td><td><b>7 356</b></td><td>874</td><td>9,9%</td><td>163 MiB</td><td>0/3</td></tr>
+      <tr class="highlight"><td>async</td><td>15</td><td>14,86 &plusmn; 0,13</td><td>0,0</td><td>1,0</td><td>2 895</td><td>3 587</td><td>20</td><td>64</td><td>3 555</td><td>26,4%</td><td>195 MiB</td><td>1/3</td></tr>
+      <tr><td>sync</td><td>15</td><td>7,96 &plusmn; 2,27</td><td>37,8</td><td>15,1</td><td>12 673</td><td>15 001</td><td>8 039</td><td><b>13 449</b></td><td>1 098</td><td>9,8%</td><td>164 MiB</td><td>0/3</td></tr>
+      <tr class="highlight"><td>async</td><td>20</td><td>14,69 &plusmn; 0,06</td><td>23,9</td><td>3,5</td><td>6 816</td><td>7 244</td><td>22</td><td>67</td><td>7 245</td><td>32,2%</td><td>210 MiB</td><td>0/3</td></tr>
+      <tr class="last-row"><td>sync</td><td>20</td><td>3,59 &plusmn; 0,31</td><td>78,1</td><td>18,1</td><td>14 998</td><td>15 001</td><td>7 789</td><td><b>13 973</b></td><td>877</td><td>10,4%</td><td>165 MiB</td><td>0/3</td></tr>
+    </tbody>
+  </table>
+  <div class="fig-caption" style="text-align:center">Nota: todas as latências em milissegundos (ms). Falhas em <code>async</code> a 20 ped./s são HTTP 504 (<em>timeout</em> de 10 s no Ollama); falhas em <code>sync</code> a 15–20 ped./s são <em>client timeouts</em> no <code>k6</code> (15 s).</div>
+</div>
+
+<div class="span-all figure figure-wide">
+  <img src="../results/final_ac/fig-debito.png" alt="Débito vs. taxa oferecida">
+  <div class="fig-caption" style="text-align:center"><b>Fig. 2.</b> Débito concluído (média &plusmn; desvio-padrão, <em>N</em> = 3) em função da taxa oferecida. A linha pontilhada representa o débito ideal. Enquanto <code>sync</code> entra em colapso após 12 ped./s, <code>async</code> mantém um patamar estável próximo de 14,9 ped./s até ao limite do LLM.</div>
+</div>
+
+<div class="span-all figure figure-wide">
+  <img src="../results/final_ac/fig-p95.png" alt="Latência p95 Django vs LLM">
+  <div class="fig-caption" style="text-align:center"><b>Fig. 3.</b> Decomposição do p95 entre sobrecarga do Django (linha contínua) e latência do LLM (linha tracejada). Na variante <code>async</code>, a curva do Django permanece virtualmente plana (16–67 ms); na <code>sync</code>, dispara até 13 973 ms.</div>
+</div>
+
+<h3>A. Análise da Degradação e Cruzamento com a Lei de Little</h3>
+<p class="noindent">Em carga baixa (2 e 5 ped./s), o comportamento é estatisticamente equivalente: ambas as pilhas entregam 100% da taxa oferecida com zero falhas e sobrecarga Django p95 inferior a 75 ms. Na realidade, a 2 ped./s a pilha <code>sync</code> apresenta uma latência acrescentada marginalmente menor (12 ms vs. 16 ms), refletindo o custo residual do ciclo <code>asyncio</code>/<code>asgi</code> quando não existe fila.</p>
+<p>O primeiro sinal claro de divergência surge a <b>8 ped./s</b>: embora ambas sustentem 3/3 repetições com 0% de falhas, a sobrecarga p95 do Django em <code>sync</code> sobe para <b>523 ms</b> contra apenas <b>63 ms</b> em <code>async</code> (<b>8,3&times; superior</b>). A <b>12 ped./s</b> o sistema síncrono cruza exatamente o limite teórico previsto pela Lei de Little (Eq. 1): com <em>L</em> = 8 <em>slots</em> e tempo médio de resposta do Ollama <em>W</em> &approx; 0,70 s, o máximo sustentável é 11,4 ped./s — exatamente o valor medido (<b>11,47 &plusmn; 0,17 ped./s</b>), com 4,5% de iterações descartadas e <code>added_p95</code> a explodir para <b>7 356 ms</b> (<b>118&times;</b> pior do que <code>async</code>, que mantém 62 ms e 3/3 sustentado).</p>
+<p>Acima de 12 ped./s observa-se o fenómeno clássico de <em>colapso por congestão</em> na variante síncrona: a 15 ped./s o débito útil cai para 7,96 ped./s (37,8% <em>timeouts</em>) e a 20 ped./s desaba para apenas <b>3,59 ped./s</b> (78,1% <em>timeouts</em>), enquanto o CPU da app fica estagnado em apenas 10,4% — prova inequívoca de que o gargalo é o bloqueio das <em>threads</em> e não falta de CPU. Em contraste, a variante <code>async</code> atinge um patamar de <b>14,86 ped./s</b> a 15 ped./s (0% falhas HTTP) e sustenta <b>14,69 &plusmn; 0,06 ped./s</b> a 20 ped./s (<b>4,1&times; mais débito</b>), mantendo <code>added_p95</code> em apenas <b>67 ms</b> (<b>208&times; inferior</b> ao <code>sync</code>) e consumindo apenas 32,2% de 1 vCPU e 210 MiB de RAM.</p>
+
+<h3>B. Deslocamento do Gargalo para o Motor LLM</h3>
+<p class="noindent">Nos pontos de 15 e 20 ped./s da variante <code>async</code>, quase 100% da latência total (<code>p95</code> = 3587 ms e 7244 ms) provém de <code>upstream_ms</code> (3555 ms e 7245 ms). A telemetria do <code>docker stats</code> revela que o contentor <code>ollama</code> atinge ~540% de CPU (5,4 das 6 vCPUs atribuídas via <code>cpuset: "8-13"</code>) e a GPU RTX 4070 mantém ~41% de utilização de <em>compute</em> a 4,7 GiB VRAM. Isto confirma que, ao remover o limite de <em>threads</em> do Django, o sistema alcança o débito máximo físico da pilha de inferência (~14,9 ped./s com <code>llama3.2:1b</code> e <code>OLLAMA_NUM_PARALLEL=16</code>). As falhas de 23,9% observadas em <code>async</code> a 20 ped./s são respostas HTTP <code>504 Gateway Timeout</code> limpas emitidas após o <em>timeout</em> configurado de 10 s no cliente <code>httpx</code> — o sistema degrada graciosamente sem bloquear novos pedidos.</p>
+
+<h2>VI. Ameaças à Validade e Lição Aprendida</h2>
+<h3>A. Confundidor de Estado de Energia da GPU (Descoberto via Telemetria)</h3>
+<p class="noindent">Antes da campanha <code>final_ac</code>, executámos uma matriz preliminar completa de 42 execuções (<code>research/results/final/</code>, preservada no repositório). A auditoria dos registos <code>nvidia-smi</code> revelou desvios-padrão anormalmente elevados (&plusmn;6 ped./s a 12–20 ped./s): nas primeiras 31 execuções a GPU operou em modo de poupança de energia (mediana <b>1233 MHz</b>, 48–59 °C), saltando para o <em>boost</em> máximo (<b>2540–2550 MHz</b>, 68–70 °C) nas últimas 11 execuções após alteração do estado de alimentação. Em vez de fazer médias sobre dois regimes físicos distintos, isolámos o problema e executámos a sessão <code>final_ac</code> ligada à corrente (AC), onde todas as 36 execuções permaneceram travadas em 2545–2550 MHz. A Tabela III sintetiza a evolução entre as três campanhas registadas no repositório.</p>
+<div class="span-all table-wrap">
+  <div class="tab-caption">Tabela III &mdash; Evolução Metodológica Entre as Três Campanhas Preservadas no Repositório</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="left">Campanha</th>
+        <th class="left">Variantes</th>
+        <th><code>NUM_PARALLEL</code></th>
+        <th class="left">Workers (sync / async)</th>
+        <th>Execuções</th>
+        <th class="left">Clock GPU SM</th>
+        <th class="left">Papel no Estudo</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="left"><code>results/</code> (rascunho)</td><td class="left">sync</td><td>4</td><td class="left">5&times;8 (40) / &mdash;</td><td>18</td><td class="left">~2535 MHz</td><td class="left">Base inicial; LLM limitava aos ~8 ped./s</td></tr>
+      <tr><td class="left"><code>results/final/</code> (preliminar)</td><td class="left">sync, async</td><td>16</td><td class="left">2&times;4 (8) / 2</td><td>42</td><td class="left">1233 vs. 2540 MHz</td><td class="left">Deteção do confundidor de energia</td></tr>
+      <tr class="highlight last-row"><td class="left"><code>results/final_ac/</code> (final)</td><td class="left">sync, async</td><td>16</td><td class="left">2&times;4 (8) / 2</td><td>36</td><td class="left">2545–2550 MHz</td><td class="left">Evidência principal (zero drift)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>B. Outras Limitações</h3>
+<ul>
+  <li><b>Virtualização WSL2:</b> embora o <code>cpuset</code> separe os contentores em vCPUs distintas, o WSL2 não expõe a topologia física de núcleos P e E do processador híbrido i7-13650HX.</li>
+  <li><b>Modelo e hardware únicos:</b> avaliámos um único modelo pequeno (<code>llama3.2:1b</code>) com respostas curtas (<code>max_tokens=60</code>) numa GPU de portátil (8 GiB VRAM). Modelos maiores (7B–14B) teriam tempos de inferência <em>W</em> muito maiores, deslocando o ponto de colapso da variante <code>sync</code> para taxas ainda mais baixas.</li>
+  <li><b>Ausência de <em>rate limiting</em> / <em>backpressure</em>:</b> não avaliámos filas assíncronas com Celery/202 para suavizar picos acima da capacidade do Ollama.</li>
+</ul>
+
+<h2>VII. Conclusões e Trabalho Futuro</h2>
+<p class="noindent">Este estudo comparou de forma controlada e reprodutível o mesmo endpoint de produção em Django WSGI (Gunicorn <code>gthread</code>, <code>2&times;4</code>) e ASGI (Uvicorn, 2 <em>workers</em>) integrado com um LLM real local (<code>llama3.2:1b</code> via Ollama, <code>OLLAMA_NUM_PARALLEL=16</code>). Concluímos que:</p>
+<ol>
+  <li>Até 5 ped./s, a escolha entre WSGI e ASGI é indiferente em débito e latência (ambas sustentam 3/3 com sobrecarga Django &le; 75 ms).</li>
+  <li>A transição crítica dá-se entre 8 e 12 ped./s: o teto síncrono observado (11,47 ped./s) confirma com exatidão a Lei de Little (11,4 ped./s).</li>
+  <li>Sob saturação (15–20 ped./s), o Django assíncrono mantém a sobrecarga aplicacional constante em 62–67 ms (até <b>208&times; menor</b> que o síncrono) e entrega <b>4,1&times; mais débito</b>, com um custo adicional modesto de ~45 MiB de RAM.</li>
+  <li>Numa arquitetura com LLMs, o ASGI resolve o bloqueio de <em>threads</em> do servidor web, mas a estabilidade global acima do teto do motor de inferência (~14,9 ped./s) exige mecanismos adicionais de <em>backpressure</em>, filas assíncronas (HTTP <code>202 Accepted</code>) ou escalonamento horizontal da camada de inferência.</li>
+</ol>
+<p>Como trabalho futuro, planeamos (a) repetir o protocolo num servidor Linux <em>bare-metal</em> com GPU de centro de dados, (b) comparar diretamente <code>async def</code> em linha com arquitetura orientada a tarefas assíncronas (Celery + Redis + <code>202</code>) e (c) incluir modelos de 3B e 8B parâmetros para validar a escalabilidade da curva de saturação.</p>
+
+<h2>Declaração de Uso de Inteligência Artificial</h2>
+<p class="noindent">Este trabalho utilizou ferramentas de IA generativa (Google Gemini / Antigravity) como apoio na estruturação inicial dos scripts experimentais (<code>research/</code>), validação de testes de paridade, criação do comando único de preparação (<code>setup.py</code>) e revisão de formatação do artigo. <b>Nenhuma medição foi gerada ou alterada por IA:</b> todos os números, desvios-padrão e figuras derivam diretamente das execuções reais guardadas em <code>research/results/final_ac/</code>. O registo detalhado por data, ficheiro, autor e método de verificação encontra-se em <code>docs/registo-ia.md</code> no repositório.</p>
+
+<h2>Contribuições dos Autores</h2>
+<p class="noindent"><b>Dário Soares</b> implementou as vistas <code>summary_sync</code>/<code>summary_async</code>, a pilha Docker isolada, o comando único <code>setup.py</code>, conduziu as campanhas experimentais (<code>final</code> e <code>final_ac</code>), o diagnóstico do estado de energia da GPU e a análise quantitativa. <b>Dinis Soares Paiva</b> colaborou na definição das hipóteses, revisão do protocolo experimental, documentação em <code>research/README.md</code>, revisão de literatura e validação cruzada das tabelas e conclusões com os ficheiros CSV originais.</p>
+
+<h2>Referências</h2>
+<div class="refs">
+  <p>[1] P. J. Eby, &ldquo;Python Web Server Gateway Interface v1.0.1 (PEP 3333),&rdquo; <i>Python Software Foundation</i>, 2010. [Online]. Disponível: https://peps.python.org/pep-3333/</p>
+  <p>[2] A. Godwin, &ldquo;ASGI (Asynchronous Server Gateway Interface) Specification v3.0,&rdquo; <i>Django Software Foundation</i>, 2024. [Online]. Disponível: https://asgi.readthedocs.io/</p>
+  <p>[3] Django Software Foundation, &ldquo;Asynchronous support &mdash; Django 5.2 Documentation,&rdquo; 2025. [Online]. Disponível: https://docs.djangoproject.com/en/5.2/topics/async/</p>
+  <p>[4] D. Kegel, &ldquo;The C10K Problem,&rdquo; 1999. [Online]. Disponível: http://www.kegel.com/c10k.html</p>
+  <p>[5] J. D. C. Little, &ldquo;A Proof for the Queuing Formula: L = &lambda;W,&rdquo; <i>Operations Research</i>, vol. 9, n.º 3, pp. 383–387, 1961.</p>
+  <p>[6] B. Schroeder, A. Wierman, e M. Harchol-Balter, &ldquo;Open versus closed: A cautionary tale,&rdquo; em <i>Proc. 3rd USENIX Symp. Networked Systems Design and Implementation (NSDI)</i>, San Jose, CA, 2006, pp. 239–252.</p>
+  <p>[7] Grafana Labs, &ldquo;k6 Open-Source Load Testing &mdash; Constant Arrival Rate Executor,&rdquo; 2025. [Online]. Disponível: https://grafana.com/docs/k6/latest/</p>
+  <p>[8] Ollama, &ldquo;Ollama OpenAI-Compatible API &amp; FAQ (OLLAMA_NUM_PARALLEL),&rdquo; 2025. [Online]. Disponível: https://github.com/ollama/ollama</p>
+  <p>[9] Meta AI, &ldquo;The Llama 3 Herd of Models,&rdquo; <i>arXiv preprint arXiv:2407.21783</i>, 2024.</p>
+</div>
+
+</div>
+</body>
+</html>
