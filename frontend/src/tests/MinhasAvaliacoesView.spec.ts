@@ -338,4 +338,89 @@ describe('MinhasAvaliacoesView (ecrã do cliente · recurso Review)', () => {
 
     expect(route.query.page).toBeUndefined()
   })
+
+  it('POST /api/v1/reviews/ com 409 Conflict mostra alerta da API e preserva título/comentário do formulário', async () => {
+    stubApi({
+      'GET /api/v1/reviews/': () => json(200, page([])),
+      'GET /api/v1/orders/': () => json(200, page([orderFixture()])),
+      'POST /api/v1/reviews/': () =>
+        json(409, {
+          status: 409,
+          title: 'Conflict',
+          detail: 'Já avaliou este produto.',
+        }),
+    })
+    const wrapper = mount(MinhasAvaliacoesView)
+    await flushPromises()
+
+    const radioInputs = wrapper.findAll('input[type="radio"]')
+    await radioInputs[4]!.trigger('change')
+    await wrapper.find('#title-10').setValue('Quase perfeita')
+    await wrapper.find('#comment-10').setValue('Muito confortável')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('Já avaliou este produto.')
+    expect((wrapper.find('#title-10').element as HTMLInputElement).value).toBe('Quase perfeita')
+    expect((wrapper.find('#comment-10').element as HTMLTextAreaElement).value).toBe('Muito confortável')
+  })
+
+  it('PATCH /api/v1/reviews/1/ com 403 Forbidden mostra alerta e mantém a avaliação original na lista', async () => {
+    stubApi({
+      'GET /api/v1/reviews/': () =>
+        json(200, page([reviewFixture({ id: 1, title: 'Título original', comment: 'Comentário original' })])),
+      'GET /api/v1/orders/': () => json(200, page([])),
+      'PATCH /api/v1/reviews/1/': () =>
+        json(403, {
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Não tem permissão para editar esta avaliação.',
+        }),
+    })
+    const wrapper = mount(MinhasAvaliacoesView)
+    await flushPromises()
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Editar')!.trigger('click')
+    await flushPromises()
+    await wrapper.find('#edit-title').setValue('Título alterado')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('Não tem permissão para editar esta avaliação.')
+
+    const cancelBtn = wrapper.findAll('button').find((b) => b.text() === 'Cancelar')
+    expect(cancelBtn).toBeTruthy()
+    await cancelBtn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Título original')
+    expect(wrapper.text()).toContain('Comentário original')
+    expect(wrapper.text()).not.toContain('Título alterado')
+  })
+
+  it('GET /api/v1/reviews/ com 503 Service Unavailable mostra erro e recarrega a lista após Retry', async () => {
+    let unavailable = true
+    const calls = stubApi({
+      'GET /api/v1/reviews/': () =>
+        unavailable
+          ? json(503, { status: 503, title: 'Service Unavailable', detail: 'Serviço temporariamente indisponível.' })
+          : json(200, page([reviewFixture({ id: 1, title: 'Avaliação recuperada' })])),
+      'GET /api/v1/orders/': () => json(200, page([])),
+    })
+    const wrapper = mount(MinhasAvaliacoesView)
+    await flushPromises()
+
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('Não foi possível carregar')
+
+    unavailable = false
+    const retryBtn = wrapper.findAll('button').find((b) => b.text() === 'Tentar novamente')
+    expect(retryBtn).toBeTruthy()
+    await retryBtn!.trigger('click')
+    await flushPromises()
+
+    expect(calls.filter((c) => c.method === 'GET' && c.path.includes('/reviews/')).length).toBeGreaterThanOrEqual(2)
+    expect(wrapper.text()).toContain('Avaliação recuperada')
+  })
 })
