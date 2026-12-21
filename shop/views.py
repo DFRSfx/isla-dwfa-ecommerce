@@ -286,6 +286,16 @@ class CouponViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
     queryset = Coupon.objects.all()
 
+    def get_queryset(self):
+        """1ª camada anti-IDOR: clientes só veem cupões usados por si (ou em destaque)."""
+        qs = super().get_queryset()
+        user = self.request.user
+        if is_gestor(user):
+            return qs
+        if not user or not user.is_authenticated:
+            return qs.none()
+        return qs.filter(orders__customer__user=user).distinct()
+
     @extend_schema(
         request=CouponValidateSerializer,
         responses={

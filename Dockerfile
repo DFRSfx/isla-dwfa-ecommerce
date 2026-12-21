@@ -29,7 +29,8 @@ FROM python:3.13-slim AS runtime
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    DJANGO_SETTINGS_MODULE=config.settings.prod
+    DJANGO_SETTINGS_MODULE=config.settings.prod \
+    PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus_multiproc
 
 RUN useradd --system --uid 1000 --home /app app
 
@@ -39,7 +40,7 @@ COPY --from=builder --chown=app:app /app /app
 # /app é do utilizador da app (o Gunicorn escreve lá o socket de controlo), e os pontos de
 # montagem dos volumes partilhados com o Nginx (static e media) já têm o dono certo: um
 # volume novo herda a permissão da pasta da imagem.
-RUN mkdir -p /app/staticfiles /app/media && chown app:app /app /app/staticfiles /app/media
+RUN mkdir -p /app/staticfiles /app/media /tmp/prometheus_multiproc && chown app:app /app /app/staticfiles /app/media /tmp/prometheus_multiproc
 
 USER app
 EXPOSE 8000

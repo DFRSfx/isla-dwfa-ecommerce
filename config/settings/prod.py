@@ -32,3 +32,10 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 # O Nginx passa o esquema original · Nginx forwards the original scheme
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Throttling atrás do Nginx (1 proxy reverso): sem NUM_PROXIES, todos os clientes
+# partilhariam o mesmo IP interno ou poderiam forjar X-Forwarded-For.
+REST_FRAMEWORK = {  # noqa: F405
+    **REST_FRAMEWORK,  # noqa: F405
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
+}

@@ -73,28 +73,34 @@ def export_orders_report(self, user_id: int, customer_id: int | None) -> dict:
     Summarises one customer's orders (all of them when ``customer_id`` is None: gestor),
     publishing ``PROGRESS`` with ``current``/``total`` after each order.
     """
-    orders = Order.objects.order_by("pk")
+    orders_qs = Order.objects.order_by("pk")
     if customer_id is not None:
-        orders = orders.filter(customer_id=customer_id)
-    orders = list(
-        orders.annotate(
-            total=Coalesce(
-                Sum(F("items__quantity") * F("items__unit_price")),
-                Decimal("0.00"),
-                output_field=DecimalField(max_digits=10, decimal_places=2),
-            )
-        ).values("status", "total")
-    )
+        orders_qs = orders_qs.filter(customer_id=customer_id)
 
-    total = len(orders)
+    total = orders_qs.count()
+    # Evita materializar dezenas de milhares de linhas em RAM e só aplica sleep de demo
+    # em conjuntos pequenos (ex.: cliente com ~10 encomendas); para gestores com 50k+,
+    # reporta progresso em ~100 passos sem travar o worker por horas.
+    annotated = orders_qs.annotate(
+        total=Coalesce(
+            Sum(F("items__quantity") * F("items__unit_price")),
+            Decimal("0.00"),
+            output_field=DecimalField(max_digits=10, decimal_places=2),
+        )
+    ).values("status", "total")
+
+    progress_step = 1 if total <= 100 else max(1, total // 100)
+    use_sleep = bool(settings.REPORT_STEP_SECONDS) and total <= 50
+
     amount = Decimal("0.00")
     by_status: Counter[str] = Counter()
-    for i, order in enumerate(orders, start=1):
+    for i, order in enumerate(annotated.iterator(chunk_size=500), start=1):
         amount += order["total"]
         by_status[order["status"]] += 1
-        if settings.REPORT_STEP_SECONDS:
+        if use_sleep:
             time.sleep(settings.REPORT_STEP_SECONDS)
-        self.update_state(state="PROGRESS", meta={"current": i, "total": total})
+        if i % progress_step == 0 or i == total:
+            self.update_state(state="PROGRESS", meta={"current": i, "total": total})
 
     return {
         "user_id": user_id,
