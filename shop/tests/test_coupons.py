@@ -229,6 +229,11 @@ def test_coupon_applied_to_order_and_consumed_on_payment():
     assert payment.metadata["discount"] == "20.00"
     assert payment.metadata["coupon"] == "DESCONTO20"
 
+    # 3. GET /api/v1/orders/{id}/ devolve o total já com desconto aplicado (não o subtotal)
+    order_resp = client.get(f"/api/v1/orders/{order.id}/")
+    assert order_resp.status_code == 200
+    assert Decimal(order_resp.json()["total"]) == Decimal("80.00")
+
 
 @pytest.mark.django_db
 def test_coupon_rule_once_per_customer_and_object_permission():

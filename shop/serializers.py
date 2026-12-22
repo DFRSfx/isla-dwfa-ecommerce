@@ -241,6 +241,18 @@ class OrderSerializer(serializers.ModelSerializer):
             return None
         return add_business_days(obj.shipped_at.date(), DELIVERY_BUSINESS_DAYS)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        subtotal = Decimal(str(data.get("total") or "0.00"))
+        coupon = getattr(instance, "coupon", None)
+        if coupon is not None:
+            # Mesma fórmula de arredondamento que pay_order() em shop/services.py
+            discount = (subtotal * Decimal(coupon.discount_percent) / Decimal(100)).quantize(
+                Decimal("0.01")
+            )
+            data["total"] = f"{max(Decimal('0.00'), subtotal - discount):.2f}"
+        return data
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
         coupon = attrs.get("coupon")
