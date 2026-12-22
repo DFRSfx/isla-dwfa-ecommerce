@@ -197,6 +197,28 @@ async function startReport(): Promise<void> {
   }
 }
 
+function downloadReportCsv(): void {
+  const summary = reportSummary.value
+  if (!summary) return
+  const escapeCsv = (value: string | number): string => `"${String(value).replace(/"/g, '""')}"`
+  const rows: string[][] = [
+    ['Metrica', 'Valor'],
+    ['Total de encomendas', String(summary.orders)],
+    ['Montante total (EUR)', summary.amount],
+    ...summary.byStatus.map((s) => [`Estado: ${s.label}`, String(s.count)]),
+  ]
+  const csv = `\uFEFF${rows.map((r) => r.map(escapeCsv).join(';')).join('\n')}\n`
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `relatorio-encomendas-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 function dismissReport(): void {
   activeRun += 1
   stopPolling()
@@ -261,7 +283,12 @@ function dismissReport(): void {
             </template>
           </p>
         </div>
-        <button type="button" class="btn btn--ghost" @click="dismissReport">Fechar</button>
+        <div class="report-panel__actions">
+          <button type="button" class="btn btn--secondary" @click="downloadReportCsv">
+            Descarregar CSV
+          </button>
+          <button type="button" class="btn btn--ghost" @click="dismissReport">Fechar</button>
+        </div>
       </div>
 
       <div v-else-if="reportPhase === 'error'" class="report-panel__row" role="alert">

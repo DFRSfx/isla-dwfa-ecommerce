@@ -265,5 +265,6 @@ describe('OrdersView', () => {
     expect(postMock).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('Relatório concluído')
     expect(wrapper.text()).toContain('30,00')
+    expect(wrapper.text()).toContain('Descarregar CSV')
   })
 })

@@ -48,6 +48,10 @@ const VIEWS: readonly { id: GarmentView; label: string }[] = [
   { id: 'detail', label: 'Tecido' },
 ]
 const view = ref<GarmentView>('front')
+const hasPhoto = computed(() => Boolean(product.value?.image_url))
+watch(hasPhoto, (value) => {
+  if (value) view.value = 'front'
+})
 const zoomOrigin = ref('50% 50%')
 const zooming = ref(false)
 const canZoom =
@@ -242,12 +246,12 @@ async function submitReview(): Promise<void> {
             @pointerleave="zooming = false"
           >
             <div class="gallery__figure" :style="{ transformOrigin: zoomOrigin }">
-              <!-- A foto é a vista frontal; costas/detalhe continuam procedurais · the photo is the front view -->
-              <ProductImage v-if="view === 'front'" :product="product" />
+              <!-- Com foto real mostra apenas a fotografia; sem foto, mantém as 3 vistas procedurais. -->
+              <ProductImage v-if="hasPhoto || view === 'front'" :product="product" />
               <GarmentFigure v-else :seed="product.id" :view="view" />
             </div>
           </div>
-          <div class="gallery__thumbs" role="tablist" aria-label="Vistas do artigo">
+          <div v-if="!hasPhoto" class="gallery__thumbs" role="tablist" aria-label="Vistas do artigo">
             <button
               v-for="v in VIEWS"
               :key="v.id"
