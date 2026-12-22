@@ -412,3 +412,32 @@ def test_gestor_can_still_deactivate_or_extend_an_issued_coupon():
     assert response.status_code == 200
     coupon.refresh_from_db()
     assert coupon.is_active is False
+
+
+@pytest.mark.django_db
+def test_customer_cannot_enumerate_unused_coupon_by_id():
+    """1ª camada anti-IDOR: cliente que não usou o cupão recebe 404 (não 200 nem 403)."""
+    customer = CustomerFactory.create()
+    unused_coupon = CouponFactory.create(code="SECRETO50", discount_percent=50, is_active=True)
+
+    resp = client_for(customer.user).get(f"/api/v1/coupons/{unused_coupon.pk}/")
+    assert resp.status_code == 404
+
+
+@pytest.mark.django_db
+def test_pay_order_with_exhausted_coupon_returns_409_not_500():
+    """Se o cupão esgotar antes do pagamento, pay_order devolve 409 Conflict (não 500)."""
+    from decimal import Decimal
+
+    from shop.factories import OrderFactory, OrderItemFactory, ProductFactory
+
+    customer = CustomerFactory.create()
+    coupon = CouponFactory.create(code="ULTIMO1", max_uses=1, times_used=1, is_active=True)
+    product = ProductFactory.create(price=Decimal("30.00"), stock=5)
+    order = OrderFactory.create(customer=customer, coupon=coupon)
+    OrderItemFactory.create(order=order, product=product, quantity=1, unit_price=product.price)
+
+    resp = client_for(customer.user).post(f"/api/v1/orders/{order.pk}/pay/")
+    assert resp.status_code == 409
+    coupon.refresh_from_db()
+    assert coupon.times_used == 1

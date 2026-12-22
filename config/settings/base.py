@@ -123,7 +123,7 @@ REST_FRAMEWORK = {
     # JWT para a SPA; sessão mantém o admin e a Browsable API · JWT for the SPA; session
     # keeps the admin and the Browsable API working
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "core.auth.LoggingJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     # Fechado por omissão; cada vista que abre di-lo explicitamente · closed by default;

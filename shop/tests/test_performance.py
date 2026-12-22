@@ -138,4 +138,36 @@ def test_orders_paid_counter_increments_only_after_commit(django_capture_on_comm
     assert ORDERS_PAID.labels(has_coupon="false")._value.get() == after
 
     # Garante que dentro de uma transação revertida o on_commit não dispara
-    assert transaction.get_connection().in_atomic_block is True
+    order_rollback = OrderFactory(customer=customer, coupon=None, status=OrderStatus.PENDING)
+    OrderItemFactory(order=order_rollback, product=product, quantity=1, unit_price=product.price)
+
+    before_rollback = ORDERS_PAID.labels(has_coupon="false")._value.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        with pytest.raises(RuntimeError, match="forced rollback"):
+            with transaction.atomic():
+                pay_resp = api.post(f"/api/v1/orders/{order_rollback.pk}/pay/")
+                assert pay_resp.status_code == 200
+                raise RuntimeError("forced rollback")
+    assert ORDERS_PAID.labels(has_coupon="false")._value.get() == before_rollback
+
+
+def test_request_log_captures_jwt_user_id_and_sanitizes_request_id(caplog):
+    """Logs estruturados capturam user_id em pedidos JWT e sanitizam X-Request-ID."""
+    import logging
+
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    user = UserFactory()
+    access = str(RefreshToken.for_user(user).access_token)
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+    with caplog.at_level(logging.INFO, logger="core.request"):
+        resp = api.get("/api/v1/me/", HTTP_X_REQUEST_ID="bad value\r\nwith spaces!")
+    assert resp.status_code == 200
+    assert "bad value" not in resp["X-Request-ID"]
+    assert len(resp["X-Request-ID"]) == 12
+
+    records = [r for r in caplog.records if r.name == "core.request" and r.view == "me"]
+    assert records
+    assert records[-1].user_id == user.pk

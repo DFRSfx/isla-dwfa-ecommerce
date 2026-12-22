@@ -1,6 +1,7 @@
 """Middlewares transversais: cabeçalho CSP (Ficha 03) e medição/logs de pedidos (Ficha 06)."""
 
 import logging
+import re
 import time
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from django.db import connection
 from core.metrics import REQUEST_DB_DURATION_MS, REQUEST_DB_QUERIES
 
 request_logger = logging.getLogger("core.request")
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class ContentSecurityPolicyMiddleware:
@@ -64,7 +66,8 @@ class RequestLogMiddleware:
                 db_queries += 1
                 db_seconds += time.perf_counter() - t0
 
-        request_id = request.headers.get("X-Request-ID") or uuid4().hex[:12]
+        raw_request_id = request.headers.get("X-Request-ID", "")
+        request_id = raw_request_id if _REQUEST_ID_RE.match(raw_request_id) else uuid4().hex[:12]
         start = time.perf_counter()
         with connection.execute_wrapper(_track_query):
             response = self.get_response(request)
@@ -74,7 +77,9 @@ class RequestLogMiddleware:
         match = getattr(request, "resolver_match", None)
         view_name = (match.view_name if match and match.view_name else None) or "unmatched"
         user = getattr(request, "user", None)
-        user_id = user.pk if user is not None and user.is_authenticated else None
+        user_id = getattr(request, "_audit_user_id", None)
+        if user_id is None and user is not None and user.is_authenticated:
+            user_id = user.pk
 
         response["Server-Timing"] = (
             f'app;dur={duration_ms}, db;dur={db_ms};desc="{db_queries} queries"'

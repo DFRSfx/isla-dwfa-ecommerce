@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, F
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import exceptions, status
 
@@ -94,15 +94,24 @@ def pay_order(order: Order) -> Order:
         order.status = OrderStatus.PAID
         order.save(update_fields=["status", "updated_at"])
 
-        # Calculate subtotal and apply coupon discount if present
+        # Calculate subtotal and apply coupon discount if present.
+        # Lock the coupon row so concurrent payments sharing the last use return 409 Conflict
+        # instead of violating shop_coupon_times_used_lte_max (IntegrityError -> 500).
         subtotal = sum(item.quantity * item.unit_price for item in order.items.all())
         discount = Decimal("0.00")
-        if order.coupon:
-            discount = (subtotal * Decimal(order.coupon.discount_percent) / Decimal(100)).quantize(
+        coupon_code = None
+        if order.coupon_id is not None:
+            coupon = Coupon.objects.select_for_update().get(pk=order.coupon_id)
+            if coupon.times_used >= coupon.max_uses:
+                raise OrderConflictError(
+                    f"Coupon '{coupon.code}' has reached its maximum number of uses."
+                )
+            discount = (subtotal * Decimal(coupon.discount_percent) / Decimal(100)).quantize(
                 Decimal("0.01")
             )
-            Coupon.objects.filter(pk=order.coupon.pk).update(times_used=F("times_used") + 1)
-            order.coupon.refresh_from_db()
+            coupon.times_used += 1
+            coupon.save(update_fields=["times_used"])
+            coupon_code = coupon.code
 
         total = max(Decimal("0.00"), subtotal - discount)
         if payment is None:
@@ -114,7 +123,7 @@ def pay_order(order: Order) -> Order:
             "paid_via_action": True,
             "subtotal": str(subtotal),
             "discount": str(discount),
-            "coupon": order.coupon.code if order.coupon else None,
+            "coupon": coupon_code,
         }
         payment.save()
 
