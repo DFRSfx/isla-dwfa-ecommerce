@@ -219,6 +219,66 @@ function downloadReportCsv(): void {
   URL.revokeObjectURL(url)
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function printReceipt(order: Order): void {
+  const win = window.open('', '_blank', 'width=760,height=900')
+  if (!win) return
+  const rows = (order.items ?? [])
+    .map(
+      (item) =>
+        `<tr>
+          <td>${escapeHtml(item.product_name ?? 'Artigo')}</td>
+          <td style="text-align:right">${item.quantity ?? 1}</td>
+          <td style="text-align:right">${escapeHtml(formatPrice(item.unit_price ?? '0'))}</td>
+          <td style="text-align:right">${escapeHtml(lineTotal(item.unit_price, item.quantity))}</td>
+        </tr>`,
+    )
+    .join('')
+  const couponLine = order.coupon_code
+    ? `<p style="color:#475569;margin:8px 0 0">Cupão aplicado: <strong>${escapeHtml(order.coupon_code)}</strong> (−${order.discount_percent ?? 0}%)</p>`
+    : ''
+  win.document.write(`<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <title>Recibo — Encomenda #${order.id}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; max-width: 680px; margin: 40px auto; padding: 0 24px; line-height: 1.5; }
+    h1 { font-size: 20px; letter-spacing: 0.08em; margin: 0 0 4px; }
+    .meta { color: #64748b; font-size: 13px; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 6px; text-align: left; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; }
+    .total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; padding-top: 12px; border-top: 2px solid #0f172a; }
+    .foot { margin-top: 32px; font-size: 12px; color: #64748b; }
+    @media print { button { display: none; } }
+  </style>
+</head>
+<body>
+  <h1>ISLA STUDIO</h1>
+  <p class="meta">Recibo de demonstração · Encomenda #${order.id} · ${escapeHtml(formatDate(order.created_at, true))} · Estado: ${escapeHtml(STATUS_LABELS[order.status ?? 'paid'] ?? '')}</p>
+  <p><strong>Entrega:</strong><br/>${escapeHtml(order.shipping_address ?? '')}</p>
+  <table>
+    <thead><tr><th>Artigo</th><th style="text-align:right">Qtd.</th><th style="text-align:right">Preço un.</th><th style="text-align:right">Subtotal</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="total"><span>Total pago</span><span>${escapeHtml(formatPrice(order.total))}</span></div>
+  ${couponLine}
+  <p class="foot">Documento gerado localmente para demonstração académica (DWFA · ISLA Gaia). Pagamento simulado.</p>
+</body>
+</html>`)
+  win.document.close()
+  win.focus()
+  win.print()
+}
+
 function dismissReport(): void {
   activeRun += 1
   stopPolling()
@@ -415,6 +475,18 @@ function dismissReport(): void {
                 @click="pay(order)"
               >
                 {{ payingId === order.id ? 'A processar…' : `Pagar ${formatPrice(order.total)}` }}
+              </button>
+            </footer>
+            <footer
+              v-else-if="order.status === 'paid' || order.status === 'shipped'"
+              class="card__foot"
+            >
+              <button
+                type="button"
+                class="btn btn--secondary"
+                @click="printReceipt(order)"
+              >
+                Recibo (PDF)
               </button>
             </footer>
           </article>
